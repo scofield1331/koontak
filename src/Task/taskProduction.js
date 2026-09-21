@@ -70,16 +70,15 @@ class Task {
   }
 }
 export class TaskProduction extends Task {
-  constructor(modal) {
+  constructor(modal, grid) {
     super(modal);
+    this.grid = grid;
     this.url = "../Tasks/task-template.php?page=production";
   }
   updateOrder(response) {
     $(".view").html(response.html);
     let staff = this.searchStaff(response.OrderStaff);
-    $(".view .order .staffs").html(
-      this.assignStaff.clone().val(""),
-    );
+    $(".view .order .staffs").html(this.assignStaff.clone().val(""));
     $(".view .order-date-input").Zebra_DatePicker({
       default_position: "below",
       onSelect: async (formatDate, yyyymmdd, jsDate) => {
@@ -87,11 +86,23 @@ export class TaskProduction extends Task {
         if (taskElement) {
           const task = taskElement.getTask();
           const date = yyyymmdd;
-          const time = (this.modal.querySelector(".order-time-input").value ?? "09:00") + ":00";
-          const response = await updateTaskDate(task, date, time);
+          const time =
+            (this.modal.querySelector(".order-time-input").value ?? "09:00") +
+            ":00";
+          this.grid.showLoading();
+          const response = await updateTaskDate(
+            [
+              {
+                task: taskElement,
+                datetime: `${date} ${time}`,
+              },
+            ],
+            "updateTaskDateFromDatePicker",
+          );
+          this.grid.hideLoading();
           if (response.success) {
             this.modal.querySelector(".order-date").innerHTML = date;
-            task.lastUpdate = `${date} ${time}`;
+            task.lastUpdate = response.lastUpdate;
             taskElement.update();
             taskElement.move();
           } else {
@@ -113,7 +124,15 @@ export class TaskProduction extends Task {
           const task = taskElement.getTask();
           const date = $(".order-date-input").val();
           const time = `${e.target.value ?? "09:00"}:00`;
-          const response = await updateTaskDate(task, date, time);
+          const response = await updateTaskDate(
+            [
+              {
+                task: taskElement,
+                datetime: `${date} ${time}`,
+              },
+            ],
+            "updateTaskDateFromDatePicker",
+          );
           if (response.success) {
             this.modal.querySelector(".order-time").innerHTML = e.target.value;
             task.lastUpdate = `${date} ${time}`;

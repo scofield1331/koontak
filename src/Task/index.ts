@@ -59,7 +59,6 @@ async function load(week: Week): Promise<loadResponse> {
 const modal = createModal();
 
 let staffSelect;
-const taskProduction = new TaskProduction(modal);
 export const loading = createLoadingElement();
 const grid = createScheduleGrid(
   dates,
@@ -69,6 +68,7 @@ const grid = createScheduleGrid(
   handleTaskClick,
   handleDateTimeUpdate,
 );
+const taskProduction = new TaskProduction(modal, grid);
 $(document).ready(function () {
   document.getElementById("TasksContainer")?.append(modal);
   document.getElementById("TasksContainer")?.append(grid);
@@ -83,6 +83,8 @@ function handleNextClick() {
 }
 function handleDateTimeUpdate(taskEl: TaskElement) {
   const task = taskEl.getTask();
+  const source = taskEl.closest('.day-cell') as CellElement;
+  source.delete(taskEl);
   const regex = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
   if (!regex.test(task.lastUpdate)) {
     alert(`date invalid: ${task.lastUpdate}`);

@@ -1,6 +1,7 @@
 import Sortable, { SortableEvent } from "sortablejs";
 import { createTaskCard, Task, TaskElement, HandleTaskClick } from "./task";
 import { loading } from "./index";
+import { DateTime } from "luxon";
 type Column = {
   key: string;
   label: string;
@@ -29,11 +30,16 @@ export interface CellElement extends HTMLTableCellElement {
   getColId: () => string;
   updateColumn: (Column: Column) => void;
   sort: () => void;
-  add: (taskEl: TaskElement) => void;
+  add: (taskEl: TaskElement, index?: number) => void;
   delete: (taskEl: TaskElement) => void;
   clear: () => void;
+  getTask: () => TaskElement[];
 }
-type HandleTaskMove = (cell: CellElement, taskEl: TaskElement) => void;
+type HandleTaskMove = (
+  cell: CellElement,
+  taskEl: TaskElement,
+  event: SortableEvent,
+) => void;
 type GridState = {
   rows: Record<string, RowElement>;
 };
@@ -45,7 +51,7 @@ type CellState = {
   row: Row;
   column: Column;
   tasks: TaskElement[];
-}
+};
 export function createScheduleGrid(
   columns: Column[],
   rows: Row[],
@@ -75,17 +81,51 @@ export function createScheduleGrid(
   const handleTaskMove: HandleTaskMove = async (
     cell: CellElement,
     taskEl: TaskElement,
+    event: SortableEvent,
   ) => {
-    const task = taskEl.getTask();
     const rowid = cell.getRowId();
     const date = cell.getColId();
     const row = findRow(rowid, rows);
     if (!row) return;
-    const time = row?.start;
-    const response = await updateTaskDate(task, date, time);
+    let time = "";
+    if (event.newIndex === undefined) {
+      alert("new index is undefined");
+      return;
+    }
+    if (event.newIndex > 0) {
+      const lasupdate = (
+        (event.target as CellElement).getTask()[event.newIndex - 1] as TaskElement
+      ).getTask().lastUpdate;
+      const dt = DateTime.fromSQL(lasupdate);
+      time = dt.plus({ seconds: 1 }).toFormat("HH:mm:ss");
+    } else {
+      time = row?.start;
+    }
+    const taskList: updateTask[] = [];
+    taskList.push({
+      task: taskEl,
+      datetime: `${date} ${time}`,
+    });
+    shiftTask(
+      taskList,
+      Array.from(event.target.children).slice(
+        event.newIndex + 1,
+      ) as TaskElement[],
+      time,
+      row?.end,
+    );
+    table.showLoading();
+    const response = await updateTaskDate(taskList);
+    table.hideLoading();
     if (response.success) {
-      task.lastUpdate = `${date} ${time}`;
-      taskEl.update();
+      taskList.forEach((record) => {
+        const taskEl = record.task;
+        const task = taskEl.getTask();
+        task.lastUpdate = record.datetime;
+        taskEl.update();
+      });
+      cell.add(taskEl, event.newIndex);
+      console.log(cell, cell.getTask());
     }
   };
   rows.forEach((row) => {
@@ -165,8 +205,8 @@ function createRow(
     });
   };
   tr.clear = () => {
-    state.cells.forEach(cell => cell.clear());
-  }
+    state.cells.forEach((cell) => cell.clear());
+  };
   return tr;
 }
 
@@ -174,7 +214,7 @@ function createCell(row: Row, column: Column, handleTaskMove: HandleTaskMove) {
   const state: CellState = {
     row: row,
     column: column,
-    tasks: []
+    tasks: [],
   };
   const td = document.createElement("td") as CellElement;
   td.className = "day-cell";
@@ -189,38 +229,53 @@ function createCell(row: Row, column: Column, handleTaskMove: HandleTaskMove) {
       const cell = evt.target as CellElement;
       const taskCard = evt.item as TaskElement;
       source.delete(taskCard);
-      cell.add(taskCard);
-      handleTaskMove(cell, taskCard);
+      handleTaskMove(cell, taskCard, evt);
     },
+    onUpdate: function(evt) {
+      const cell = evt.target as CellElement;
+      const taskCard = evt.item as TaskElement;
+      const item = cell.getTask().splice(evt.oldIndex as number, 1);
+      cell.getTask().splice(evt.newIndex as number, 0, ...item);
+      console.log('move', cell.getTask());
+      handleTaskMove(cell, taskCard, evt);
+    } 
   });
   td.getRowId = () => state.row.key;
   td.getColId = () => state.column.key;
   td.updateColumn = (column: Column) => {
     state.column = column;
   };
-  td.add = (taskEl: TaskElement) => {
-    const i = state.tasks.findIndex(task => task == taskEl);
+  td.add = (taskEl: TaskElement, index?: number) => {
+    const i = state.tasks.findIndex((task) => task == taskEl);
     if (i !== -1) {
       state.tasks.splice(i, 1);
     }
-    state.tasks.push(taskEl);
-    td.append(taskEl);
-  }
+    if (index !== undefined && index < state.tasks.length) {
+      state.tasks[index]?.before(taskEl);
+      state.tasks.splice(index, 0, taskEl);
+    } else {
+      state.tasks.push(taskEl);
+      td.append(taskEl);
+    }
+  };
   td.delete = (taskEl: TaskElement) => {
-    const i = state.tasks.findIndex(task => task == taskEl);
+    const i = state.tasks.findIndex((task) => task == taskEl);
     if (i !== -1) {
       state.tasks.splice(i, 1);
     }
-  }
+  };
   td.sort = () => {
-    state.tasks.sort((a, b) => a.getTask().lastUpdate.localeCompare(b.getTask().lastUpdate));
-    td.innerHTML = '';
+    state.tasks.sort((a, b) =>
+      a.getTask().lastUpdate.localeCompare(b.getTask().lastUpdate),
+    );
+    td.innerHTML = "";
     td.append(...state.tasks);
-  }
+  };
   td.clear = () => {
-    td.innerHTML = '';
+    td.innerHTML = "";
     state.tasks.length = 0;
-  }
+  };
+  td.getTask = () => state.tasks;
   return td;
 }
 
@@ -271,22 +326,24 @@ function findRow(key: string, rows: Row[]): Row | undefined {
   const row = rows.find((row) => row.key == key);
   return row;
 }
-export async function updateTaskDate(task: Task, date: string, time: string) {
-  const lastUpdate = task.lastUpdate;
-  task.lastUpdate = `${date} ${time}`;
+export async function updateTaskDate(taskList: updateTask[], action = 'updateTaskDate') {
+  const payload = taskList.map((updateTask) => {
+    const task = updateTask.task.getTask();
+    return {
+      folder: task.store,
+      customerId: task.id,
+      date: task.date,
+      lastUpdate: updateTask.datetime,
+    };
+  });
   const response = await fetch(
-    "../Tasks/task-template.php?action=updateTaskDate",
+    `../Tasks/task-template.php?action=${action}`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        folder: task.store,
-        customerId: task.id,
-        date: task.date,
-        lastUpdate: `${date} ${time}`,
-      }),
+      body: JSON.stringify(payload),
     },
   );
   const json = response.json();
@@ -296,4 +353,40 @@ export async function updateTaskDate(task: Task, date: string, time: string) {
     }
   });
   return json;
+}
+type updateTask = {
+  task: TaskElement;
+  datetime: string;
+};
+function shiftTask(
+  taskList: updateTask[],
+  taskEls: TaskElement[],
+  time: string,
+  threshold: string,
+) {
+  if (!taskEls.length) return;
+  if (time >= threshold) return;
+  let firstmatch = -1;
+  let nextTime;
+  for (let i = 0; i < taskEls.length; i++) {
+    const taskEl = taskEls[i] as TaskElement;
+    const task = taskEl.getTask();
+    const dt = DateTime.fromSQL(task.lastUpdate);
+    const lastUpdateTime = dt.toFormat("HH:mm:ss");
+    if (lastUpdateTime == time) {
+      if (firstmatch === -1) {
+        firstmatch = i;
+      }
+      const datetime = dt.plus({ seconds: 1 }).toFormat("yyyy-MM-dd HH:mm:ss");
+      nextTime = dt.plus({ seconds: 1 }).toFormat("HH:mm:ss");
+      taskList.push({
+        task: taskEl,
+        datetime: datetime,
+      });
+      break;
+    }
+  }
+  if (firstmatch !== -1 && nextTime) {
+    shiftTask(taskList, taskEls.slice(firstmatch + 1), nextTime, threshold);
+  }
 }

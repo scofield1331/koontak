@@ -96,7 +96,7 @@ td.day-cell.drag-over {
   border-radius: var(--radius);
   padding: 6px 8px;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.4;
   cursor: grab;
   user-select: none;
@@ -144,7 +144,7 @@ td.day-cell.drag-over {
 .task-card.OnlineLB {
   background-color: #ddeaff;
 }
-.task-card.AddToShop {
+.task-card.Shipped {
   background-color: #eecf91;
 }
 .task-card.Process,
