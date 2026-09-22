@@ -52,9 +52,6 @@ export function calculateProfit({
       products,
     );
     if (product === null) {
-      alert(
-        `Product with SKU ${item.OrderProductSKU} not found in products list.`,
-      );
       return;
     }
     console.log(product);
