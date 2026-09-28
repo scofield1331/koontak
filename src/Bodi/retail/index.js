@@ -2,7 +2,12 @@ import { createOrderListElement } from "./list.js";
 import { Order } from "@/Object/Order.js";
 import { getExclusiveProduct, soundAlert } from "./Service.js";
 import { createStaffSelector } from "./staff.ts";
-import { calculateProfit } from "./Utils.js";
+import {
+  calculateProfit,
+  getTax,
+  getDefaultStaff,
+  setDefaultStaff,
+} from "./Utils.js";
 import { registry } from "@/Service/Registry.js";
 window.shopOrder = {};
 window.shopOrder.components = {
@@ -10,4 +15,12 @@ window.shopOrder.components = {
   staffSelector: createStaffSelector(),
 };
 window.shopOrder.models = { Order };
-window.shopOrder.services = { getExclusiveProduct, soundAlert, calculateProfit, registry };
+window.shopOrder.services = {
+  getExclusiveProduct,
+  soundAlert,
+  calculateProfit,
+  getTax,
+  registry,
+  getDefaultStaff,
+  setDefaultStaff
+};

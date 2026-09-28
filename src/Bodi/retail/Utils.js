@@ -38,10 +38,7 @@ function findProductAndVariation(sku, products) {
   }
   return { product: null, variation: null };
 }
-export function calculateProfit({
-  order,
-  products,
-}) {
+export function calculateProfit({ order, products }) {
   const calculator = registry.get("calulator");
   const items = order.OrderItems;
   let totalProfit = 0;
@@ -54,29 +51,31 @@ export function calculateProfit({
     if (product === null) {
       return;
     }
-    console.log(product);
-    let retailBodi = calculator.calculateRetailBodiNutritions(product, variation);
+    let retailBodi = calculator.calculateRetailBodiNutritions(
+      product,
+      variation,
+    );
     let markuppromo = calculator.calculateMarkupUniversal(
       "promo",
-      'bodishop',
+      "bodishop",
       product,
       variation,
     );
     let markupexpense = calculator.calculateMarkupUniversal(
       "expense",
-      'bodishop',
+      "bodishop",
       product,
       variation,
     );
     let markupprofit = calculator.calculateMarkupUniversal(
       "profit",
-      'bodishop',
+      "bodishop",
       product,
       variation,
     );
     let markupworker = calculator.calculateMarkupUniversal(
       "worker",
-      'bodishop',
+      "bodishop",
       product,
       variation,
     );
@@ -91,4 +90,42 @@ export function calculateProfit({
   });
 
   return totalProfit;
+}
+export function getTax(category) {
+  if (["Accessories", "Herbal_Incense", "Personal_Care"].includes(category)) {
+    return 0.08;
+  } else {
+    return 0;
+  }
+}
+export function getDefaultStaff() {
+  try {
+    const raw = localStorage.getItem("bodishoporder_staff");
+    const data = raw ? JSON.parse(raw) : null;
+    if (data.date !== getDate()) {
+      return "Alan";
+    } else {
+      return data.staff;
+    }
+  } catch (e) {
+    return "Alan";
+  }
+}
+export function setDefaultStaff(staff) {
+  try {
+    localStorage.setItem("bodishoporder_staff", JSON.stringify({
+      date: getDate(),
+      staff: staff,
+    }));
+  } catch (e) {
+    console.log(e);
+  }
+}
+
+function getDate() {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, "0");
+  const mm = String(now.getMonth() + 1).padStart(2, "0"); // months are 0-indexed
+  const yyyy = now.getFullYear();
+  return `${yyyy}-${mm}-${dd}`;
 }

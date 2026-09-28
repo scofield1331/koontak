@@ -176,12 +176,11 @@ export function createRightElement({ handleDeleteProduct }) {
                       <span>
                         <select
                           class="retail-switch"
-                          name="StoreListingASIN[bodi4life][]"
+                          name="StoreListingASIN[bodi4life][0]"
                         >
                           <option value="Off">Deactived</option>
                           <option value="Active">Active</option>
                         </select>
-                        <!-- <input name="StoreListingASIN[bodi4life][]" class="retail-date" id="bodi4life_UpdatedOn" type="text" value=""> -->
                       </span>
                     </div>
                     <div class="category">

@@ -17,7 +17,6 @@ export function createOrderListElement({
   `;
   const newOrderBtn = createNewOrderButton(onNewOrderClick);
   const total = getTotalPrice(orders);
-  console.log(total);
   const totalElement = createTotalElement(Math.round(total * 100) / 100);
   orderListElement.querySelector("#new-order").replaceWith(newOrderBtn);
   orderListElement.querySelector("#total").replaceWith(totalElement);
