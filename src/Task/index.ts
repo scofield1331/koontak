@@ -34,10 +34,7 @@ const dates: DateInWeek[] = getWeekDates().map((date) => ({
 const weeks: Week[] = [{ dates, tasks: [] }];
 let currentWeek = 0;
 const timeSlots = [
-  { key: "1", start: "09:00:00", end: "10:59:59", label: "Morning" },
-  { key: "2", start: "11:00:00", end: "12:59:59", label: "Midday" },
-  { key: "3", start: "13:00:00", end: "14:59:59", label: "Afternoon" },
-  { key: "4", start: "15:00:00", end: "17:00:00", label: "Evening" },
+    { key: "1", start: "00:00:00", end: "23:59:59", label: "Day" },
 ];
 
 async function load(week: Week): Promise<loadResponse> {

@@ -63,21 +63,26 @@ export function createScheduleGrid(
   const state: GridState = {
     rows: {},
   };
-  const table = document.createElement("table") as GridElement;
+  const grid = document.createElement("div") as GridElement;
+  grid.className = "grid";
+  grid.innerHTML = /* HTML */ `
+    <div class="prev">
+      <template id="prev"></template>
+    </div>
+    <template id="table"></template>
+    <div class="next">
+      <template id="next"></template>
+    </div>
+  `;
+  const table = document.createElement("table");
   table.className = "schedule";
   table.innerHTML = /* HTML */ `
     <thead>
-      <tr>
-        <th class="time-col">
-          Time
-          <template id="prev"></template>
-          <template id="next"></template>
-        </th>
-      </tr>
+      <tr></tr>
     </thead>
     <tbody></tbody>
   `;
-
+  grid.querySelector("#table")?.replaceWith(table);
   const handleTaskMove: HandleTaskMove = async (
     cell: CellElement,
     taskEl: TaskElement,
@@ -94,7 +99,9 @@ export function createScheduleGrid(
     }
     if (event.newIndex > 0) {
       const lasupdate = (
-        (event.target as CellElement).getTask()[event.newIndex - 1] as TaskElement
+        (event.target as CellElement).getTask()[
+          event.newIndex - 1
+        ] as TaskElement
       ).getTask().lastUpdate;
       const dt = DateTime.fromSQL(lasupdate);
       time = dt.plus({ seconds: 1 }).toFormat("HH:mm:ss");
@@ -114,9 +121,9 @@ export function createScheduleGrid(
       time,
       row?.end,
     );
-    table.showLoading();
+    grid.showLoading();
     const response = await updateTaskDate(taskList);
-    table.hideLoading();
+    grid.hideLoading();
     if (response.success) {
       taskList.forEach((record) => {
         const taskEl = record.task;
@@ -131,50 +138,50 @@ export function createScheduleGrid(
   rows.forEach((row) => {
     const rowElement = createRow(row, columns, handleTaskMove);
     state.rows[row.key] = rowElement;
-    table.querySelector("tbody")?.append(rowElement);
+    grid.querySelector("tbody")?.append(rowElement);
   });
-  const timeCol = table.querySelector(".time-col");
   const prevBtn = createPrevButton();
   const nextBtn = createNextButton();
-  table.querySelector("#prev")?.replaceWith(prevBtn);
-  table.querySelector("#next")?.replaceWith(nextBtn);
+  grid.querySelector("#prev")?.replaceWith(prevBtn);
+  console.log(grid.querySelector("#next"), nextBtn);
+  grid.querySelector("#next")?.replaceWith(nextBtn);
 
   prevBtn.addEventListener("click", (e) => handlePrevClick());
   nextBtn.addEventListener("click", (e) => handleNextClick());
 
-  table.getRow = (rowid: string) => state.rows[rowid];
-  table.distributeTask = (tasks: Task[]) =>
-    distributeTask(table, tasks, rows, handleTaskClick, handleDateTimeUpdate);
-  table.clear = () => {
+  grid.getRow = (rowid: string) => state.rows[rowid];
+  grid.distributeTask = (tasks: Task[]) =>
+    distributeTask(grid, tasks, rows, handleTaskClick, handleDateTimeUpdate);
+  grid.clear = () => {
     for (const rowKey in state.rows) {
       const row = state.rows[rowKey];
       row?.clear();
     }
   };
-  table.updateHeader = (columns: Column[]) => {
-    table.querySelectorAll("th:not(:first-child)").forEach((th) => th.remove());
-    columns.forEach((column) => {
+  grid.updateHeader = (columns: Column[]) => {
+    grid.querySelectorAll("th").forEach((th) => th.remove());
+    const headers = columns.map((column) => {
       const th = document.createElement("th");
       th.innerHTML = /* HTML */ `
         <span class="day-name">${column.label}</span
         ><span class="day-date">${column.key}</span>
       `;
-      table.querySelector("thead tr")?.append(th);
+      return th;
     });
+    table.querySelector("thead tr")?.append(...headers);
     for (const rowKey in state.rows) {
       const row = state.rows[rowKey];
       row?.updateColumns(columns);
     }
   };
-  table.showLoading = () => {
-    timeCol?.append(loading);
-    table.classList.add("is-loading");
+  grid.showLoading = () => {
+    grid.classList.add("is-loading");
   };
-  table.hideLoading = () => {
+  grid.hideLoading = () => {
     loading.remove();
-    table.classList.remove("is-loading");
+    grid.classList.remove("is-loading");
   };
-  return table;
+  return grid;
 }
 function createRow(
   row: Row,
@@ -186,9 +193,6 @@ function createRow(
     columns: columns,
   };
   const tr = document.createElement("tr") as RowElement;
-  tr.innerHTML = /* HTML */ ` <td class="time-col">
-    ${row.start} - ${row.end}
-  </td>`;
   columns.forEach((column) => {
     const cellElement = createCell(row, column, handleTaskMove);
     state.cells.push(cellElement);
@@ -231,14 +235,14 @@ function createCell(row: Row, column: Column, handleTaskMove: HandleTaskMove) {
       source.delete(taskCard);
       handleTaskMove(cell, taskCard, evt);
     },
-    onUpdate: function(evt) {
+    onUpdate: function (evt) {
       const cell = evt.target as CellElement;
       const taskCard = evt.item as TaskElement;
       const item = cell.getTask().splice(evt.oldIndex as number, 1);
       cell.getTask().splice(evt.newIndex as number, 0, ...item);
-      console.log('move', cell.getTask());
+      console.log("move", cell.getTask());
       handleTaskMove(cell, taskCard, evt);
-    } 
+    },
   });
   td.getRowId = () => state.row.key;
   td.getColId = () => state.column.key;
@@ -326,7 +330,10 @@ function findRow(key: string, rows: Row[]): Row | undefined {
   const row = rows.find((row) => row.key == key);
   return row;
 }
-export async function updateTaskDate(taskList: updateTask[], action = 'updateTaskDate') {
+export async function updateTaskDate(
+  taskList: updateTask[],
+  action = "updateTaskDate",
+) {
   const payload = taskList.map((updateTask) => {
     const task = updateTask.task.getTask();
     return {
@@ -336,16 +343,13 @@ export async function updateTaskDate(taskList: updateTask[], action = 'updateTas
       lastUpdate: updateTask.datetime,
     };
   });
-  const response = await fetch(
-    `../Tasks/task-template.php?action=${action}`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
+  const response = await fetch(`../Tasks/task-template.php?action=${action}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
     },
-  );
+    body: JSON.stringify(payload),
+  });
   const json = response.json();
   json.then((rs) => {
     if (!rs.success) {
