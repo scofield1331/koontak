@@ -61,6 +61,7 @@ table.schedule thead th {
   padding: 10px 8px;
   text-align: left;
   font-size: 13px;
+  width: 20%;
 }
 
 table.schedule thead th .day-name {
