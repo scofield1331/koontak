@@ -1,9 +1,10 @@
-type CashButtonState = {
+export type CashButtonState = {
   status: 'paid' | 'unpaid',
   price: number,
 }
 interface CashButton extends HTMLDivElement {
   update: (state: CashButtonState) => void;
+  getCashInput: () => number | undefined;
 }
 export function CashButton() {
   const state: CashButtonState = {
@@ -12,11 +13,14 @@ export function CashButton() {
   }
   const e = document.createElement("div") as CashButton;
   e.className = "orderDetailsWidth center total btn";
-  e.innerHTML = /* HTML */ ` <div class="blue-bold">Cash</div>
-    <div class="unpaid"><span class="OrderPaid">$0.00</span></div>`;
-  const costEl = e.querySelector('.OrderPaid') as HTMLSpanElement;
+  e.innerHTML = /* HTML */ ` <div class="red-bold" style="font-size: 27px">Cash</div>
+    <input class="cash-input">`;
+  const cashInput = e.querySelector('.cash-input') as HTMLInputElement;
 
+  cashInput.addEventListener('focus', () => cashInput.select());
   e.addEventListener('click', e => {
+    e.preventDefault();
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
     if (state.status == 'unpaid') {
       (window as any).retailOrderListModel.onBtnUnpaidClick(e, 'cash');
     }
@@ -24,11 +28,15 @@ export function CashButton() {
   e.update = (newState: CashButtonState) => {
     Object.assign(state, newState);
     if (state.status == 'paid') {
-      e.classList.add('paid');
+      e.classList.add('btn-paid');
     } else {
-      e.classList.remove('paid');
+      e.classList.remove('btn-paid');
     }
-    costEl.innerHTML = `$${state.price.toFixed(2)}`;
+  }
+  e.getCashInput = () => {
+    if (!cashInput?.value) return undefined;
+    const value = Number(cashInput?.value);
+    return isNaN(value) ? undefined : value;
   }
   return e;
 }

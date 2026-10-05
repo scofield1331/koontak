@@ -6,15 +6,16 @@ import {
   calculateProfit,
   getTax,
   getDefaultStaff,
-  setDefaultStaff
+  setDefaultStaff,
 } from "./Utils.js";
 import { registry } from "@/Service/Registry.js";
-import { CashButton } from "./cash";
+import { PricePanel } from "./pricePanel";
+import "./price-panel.css";
 window.shopOrder = {};
 window.shopOrder.components = {
   createOrderListElement,
   staffSelector: createStaffSelector(),
-  cashButton: new CashButton(),
+  pricePanel: new PricePanel(),
 };
 window.shopOrder.models = { Order };
 window.shopOrder.services = {
@@ -24,5 +25,5 @@ window.shopOrder.services = {
   getTax,
   registry,
   getDefaultStaff,
-  setDefaultStaff
+  setDefaultStaff,
 };
