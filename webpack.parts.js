@@ -12,7 +12,7 @@ exports.common = {
     extensions: [".ts", ".js"],
   },
   entry: {
-    // 'Bodi/shop/js/UpdatePopup': path.resolve(__dirname, './src/Bodi/Shop/index.js'),
+    'Bodi/shop/js/UpdatePopup': path.resolve(__dirname, './src/Bodi/Shop/index.js'),
     // 'Bodi/shop/Label/PromoTag': path.resolve(__dirname, './src/Bodi/Shop/Label/index.js'),
     // "Bodi/retail/js/shoporder": path.resolve(
     //   __dirname,
@@ -26,7 +26,7 @@ exports.common = {
     // "manager/purchase": path.resolve(__dirname, "./src/manager/index.js"),
     // "Tasks/task": path.resolve(__dirname, "./src/Task/index.ts"),
     // "bodiforbusiness/retail/retail": path.resolve(__dirname, "./src/bodiforbusiness/index.ts"),
-    "collection/js/addon": path.resolve(__dirname, "./src/collection/index.ts"),
+    // "collection/js/addon": path.resolve(__dirname, "./src/collection/index.ts"),
   },
   output: {
     path: path.resolve(__dirname, ".."),

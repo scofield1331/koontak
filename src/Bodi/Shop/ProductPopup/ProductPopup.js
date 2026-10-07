@@ -159,17 +159,29 @@ class ProductPopup {
         this.hide();
     }
   }
-  _addToCart() {
+  async _addToCart() {
     this.$el.find(".update").prop("disabled", true);
-    this.$el.find(".message").text("update avg...");
+    this.$el.find(".message").text("searching for purchase product...");
     const product = this.product;
     const newValue = this.state.input;
     const sku = this.variation.sku;
     const orderPrice = this.variation.Markup ?? 0;
-    const orderCost = window.inventoryListModel.cal.calculateCost(
-      product,
-      this.variation,
+    const rs = await getPurchaseProduct(product.category, product.Product);
+    if (!rs.success) {
+      alert(rs.error);
+      return;
+    }
+    const purchaseProduct = rs.product;
+    if (purchaseProduct.Retail[sku] === undefined) {
+      alert(`SKU ${sku} not found in purchase product ${purchaseProduct.Product}`);
+      return;
+    }
+    const productCost = window.inventoryListModel.purchaseCalculator.calculateCost(
+      purchaseProduct,
+      purchaseProduct.Retail[sku],
     );
+    const feePacking = window.inventoryListModel.purchaseCalculator.getFeePacking(product.category, purchaseProduct.Retail[sku]);
+    const orderCost = productCost + feePacking;
     let ReqData = {
       product: product.Product,
       format: product.category,
@@ -339,3 +351,17 @@ class ProductPopup {
   }
 }
 export default ProductPopup;
+
+async function getPurchaseProduct(category, product) {
+  const response = await fetch(
+    "./shop/products-template.php?action=getPurchaseProduct",
+    {
+      method: "POST",
+      body: JSON.stringify({ category, product }),
+      headers: {
+        "Content-Type": "application/json",
+      },
+    },
+  );
+  return response.json();
+}
