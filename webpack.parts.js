@@ -3,6 +3,7 @@ const glob = require("glob");
 const path = require("path");
 const prefixSelector = require("postcss-prefix-selector");
 const TerserPlugin = require("terser-webpack-plugin");
+const autoprefixer = require("autoprefixer");
 
 exports.common = {
   resolve: {
@@ -12,7 +13,7 @@ exports.common = {
     extensions: [".ts", ".js"],
   },
   entry: {
-    'Bodi/shop/js/UpdatePopup': path.resolve(__dirname, './src/Bodi/Shop/index.js'),
+    // 'Bodi/shop/js/UpdatePopup': path.resolve(__dirname, './src/Bodi/Shop/index.js'),
     // 'Bodi/shop/Label/PromoTag': path.resolve(__dirname, './src/Bodi/Shop/Label/index.js'),
     // "Bodi/retail/js/shoporder": path.resolve(
     //   __dirname,
@@ -27,6 +28,7 @@ exports.common = {
     // "Tasks/task": path.resolve(__dirname, "./src/Task/index.ts"),
     // "bodiforbusiness/retail/retail": path.resolve(__dirname, "./src/bodiforbusiness/index.ts"),
     // "collection/js/addon": path.resolve(__dirname, "./src/collection/index.ts"),
+    "retail/js/addon": path.resolve(__dirname, "./src/retail/index.ts"),
   },
   output: {
     path: path.resolve(__dirname, ".."),
@@ -38,24 +40,24 @@ exports.common = {
     Calculation: "Calculation",
   },
   optimization: {
-    minimize: false,
-    // minimizer: [
-    //   new TerserPlugin({
-    //     terserOptions: {
-    //       mangle: false,
-    //       compress: {
-    //         dead_code: true,
-    //         unused: true,
-    //       },
-    //       format: {
-    //         beautify: true,
-    //         comments: false,
-    //         ascii_only: false,
-    //       },
-    //     },
-    //     extractComments: false,
-    //   }),
-    // ],
+    // minimize: false,
+    minimizer: [
+      new TerserPlugin({
+        terserOptions: {
+          mangle: false,
+          compress: {
+            dead_code: true,
+            unused: true,
+          },
+          format: {
+            beautify: true,
+            comments: false,
+            ascii_only: false,
+          },
+        },
+        extractComments: false,
+      }),
+    ],
   },
 };
 
@@ -80,6 +82,66 @@ exports.extractCSS = ({ options = {}, loaders = [] } = {}) => {
             },
           ].concat(loaders),
           sideEffects: true,
+        },
+        {
+          test: /\.(scss)$/,
+          use: [
+            {
+              // Adds CSS to the DOM by injecting a `<style>` tag
+              loader: "style-loader",
+            },
+            {
+              // Interprets `@import` and `url()` like `import/require()` and will resolve them
+              loader: "css-loader"
+            },
+            {
+              // Loader for webpack to process CSS with PostCSS
+              loader: "postcss-loader",
+              options: {
+                postcssOptions: (loaderContext) => {
+                  const plugins = [autoprefixer];
+                  // only scope Bootstrap, not your own SCSS
+                  if (
+                    loaderContext.resourcePath.includes(
+                      "node_modules/bootstrap",
+                    )
+                  ) {
+                    plugins.push(
+                      autoprefixer({
+                        prefix: ".bs-scope",
+                        transform(prefix, selector, prefixed) {
+                          // :root / html / body rules apply to the scope element itself
+                          if ([":root", "html", "body"].includes(selector))
+                            return prefix;
+                          // the backdrop is appended to <body>, outside your component
+                          if (selector.startsWith(".modal-backdrop"))
+                            return selector;
+                          return prefixed;
+                        },
+                      }),
+                    );
+                  }
+                  return { plugins };
+                },
+              },
+            },
+            {
+              // Loads a SASS/SCSS file and compiles it to CSS
+              loader: "sass-loader",
+              options: {
+                sourceMap: false,
+                sassOptions: {
+                  // Optional: Silence Sass deprecation warnings. See note below.
+                  silenceDeprecations: [
+                    "import",
+                    "global-builtin",
+                    "color-functions",
+                    "if-function",
+                  ],
+                },
+              },
+            },
+          ],
         },
       ],
     },
