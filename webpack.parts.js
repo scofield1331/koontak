@@ -33,31 +33,31 @@ exports.common = {
   output: {
     path: path.resolve(__dirname, ".."),
     filename: "[name].js",
-    sourceMapFilename: "_dev/src/[name].[contenthash].js.map",
+    // sourceMapFilename: "_dev/src/[name].[contenthash].js.map",
   },
   externals: {
     jquery: "$",
     Calculation: "Calculation",
   },
   optimization: {
-    // minimize: false,
-    minimizer: [
-      new TerserPlugin({
-        terserOptions: {
-          mangle: false,
-          compress: {
-            dead_code: true,
-            unused: true,
-          },
-          format: {
-            beautify: true,
-            comments: false,
-            ascii_only: false,
-          },
-        },
-        extractComments: false,
-      }),
-    ],
+    minimize: false,
+    // minimizer: [
+    //   new TerserPlugin({
+    //     terserOptions: {
+    //       mangle: false,
+    //       compress: {
+    //         dead_code: true,
+    //         unused: true,
+    //       },
+    //       format: {
+    //         beautify: true,
+    //         comments: false,
+    //         ascii_only: false,
+    //       },
+    //     },
+    //     extractComments: false,
+    //   }),
+    // ],
   },
 };
 
@@ -92,7 +92,7 @@ exports.extractCSS = ({ options = {}, loaders = [] } = {}) => {
             },
             {
               // Interprets `@import` and `url()` like `import/require()` and will resolve them
-              loader: "css-loader"
+              loader: "css-loader",
             },
             {
               // Loader for webpack to process CSS with PostCSS

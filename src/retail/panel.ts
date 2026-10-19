@@ -3,14 +3,12 @@ type Order = {
   Visited: string[];
 };
 export function visitedPagePanel(order: Order) {
-  const { Order, Visited } = order;
   const panel = document.createElement("div");
   panel.className = "bs-scope";
   panel.innerHTML = /* HTML */ `<div class="p-2">
-    <div>OrderRetailer: ${Order.OrderRetailer}</div>
     <button
       type="button"
-      class="btn btn-primary"
+      class="bg-color-green"
       data-bs-toggle="modal"
       data-bs-target="#visitedModal"
     >
@@ -18,13 +16,13 @@ export function visitedPagePanel(order: Order) {
     </button>
   </div> `;
   panel.querySelector("button")?.addEventListener("click", (e) => {
-    (window as any).orderonline.component.visitedModal.updateList(Visited);
+    (window as any).orderonline.component.visitedModal.updateList(order);
   });
   return panel;
 }
 
 interface VisitedPageModal extends HTMLDivElement {
-  updateList: (list: string[]) => void;
+  updateList: (order: Order) => void;
 }
 export function modal() {
   const div = document.createElement("div") as VisitedPageModal;
@@ -64,7 +62,9 @@ export function modal() {
     </div>
   </div>`;
   const ul = div.querySelector("ul") as HTMLElement;
-  div.updateList = (list: string[]) => {
+  div.updateList = (order: Order) => {
+    const { Order, Visited: list } = order;
+    (div.querySelector('.modal-title') as HTMLElement).innerHTML = Order.OrderRetailer ?? '';
     ul.innerHTML = "";
     if (list && list.length) {
       list.forEach((page) => {

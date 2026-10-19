@@ -12,14 +12,14 @@ const getConfig = (mode) => {
     switch (mode) {
         case 'development':
             return merge(
-                parts.generateSourceMaps({ type: 'eval-source-map' }),
+                // parts.generateSourceMaps({ type: 'eval-source-map' }),
                 common,
                 { watch: true },
                 { mode }
             );
         case 'production':
             return merge(
-                parts.generateSourceMaps({ type: 'source-map' }),
+                // parts.generateSourceMaps({ type: 'source-map' }),
                 common,
                 { watch: false },
                 { mode },
