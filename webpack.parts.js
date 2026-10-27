@@ -26,9 +26,9 @@ exports.common = {
     // "Recipes/recipe": path.resolve(__dirname, "./src/Recipes/index.js"),
     // "manager/purchase": path.resolve(__dirname, "./src/manager/index.js"),
     // "Tasks/task": path.resolve(__dirname, "./src/Task/index.ts"),
-    // "bodiforbusiness/retail/retail": path.resolve(__dirname, "./src/bodiforbusiness/index.ts"),
+    "bodiforbusiness/retail/retail": path.resolve(__dirname, "./src/bodiforbusiness/index.ts"),
     // "collection/js/addon": path.resolve(__dirname, "./src/collection/index.ts"),
-    "retail/js/addon": path.resolve(__dirname, "./src/retail/index.ts"),
+    // "retail/js/addon": path.resolve(__dirname, "./src/retail/index.ts"),
   },
   output: {
     path: path.resolve(__dirname, ".."),

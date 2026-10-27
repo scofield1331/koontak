@@ -1,3 +1,5 @@
+
+import { registry } from "@/service/Registry";
 type Order = {
   Order: { OrderRetailer: string, Visited: string[] };
 };
@@ -15,7 +17,10 @@ export function visitedPagePanel(order: Order) {
     </button>
   </div> `;
   panel.querySelector("button")?.addEventListener("click", (e) => {
-    (window as any).orderonline.component.visitedModal.updateList(order);
+    const visitedModal = registry.get('vistedModal');
+    if (visitedModal) {
+      visitedModal.updateList(order);
+    }
   });
   return panel;
 }
