@@ -85,6 +85,7 @@ export function calculateProfit({ order, products }) {
     } else {
       profit = markupworker + markupexpense + markuppromo + markupprofit;
     }
+    if (isNaN(profit)) profit = 0;
     profit = Math.round(profit * 100) / 100;
     totalProfit += profit * OrderQuantity;
   });

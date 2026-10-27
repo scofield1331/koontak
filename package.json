@@ -41,6 +41,7 @@
   "dependencies": {
     "@popperjs/core": "^2.11.8",
     "bootstrap": "^5.3.8",
+    "filepond": "^4.32.12",
     "luxon": "^3.7.2",
     "sortablejs": "^1.15.7"
   }

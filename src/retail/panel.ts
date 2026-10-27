@@ -1,6 +1,5 @@
 type Order = {
-  Order: { OrderRetailer: string };
-  Visited: string[];
+  Order: { OrderRetailer: string, Visited: string[] };
 };
 export function visitedPagePanel(order: Order) {
   const panel = document.createElement("div");
@@ -63,7 +62,8 @@ export function modal() {
   </div>`;
   const ul = div.querySelector("ul") as HTMLElement;
   div.updateList = (order: Order) => {
-    const { Order, Visited: list } = order;
+    const { Order } = order;
+    const { Visited: list } = Order;
     (div.querySelector('.modal-title') as HTMLElement).innerHTML = Order.OrderRetailer ?? '';
     ul.innerHTML = "";
     if (list && list.length) {
