@@ -1,7 +1,8 @@
+import { registry } from "@/service/Registry";
 const noCalculateFormat = ["Packaging"];
 const ProductUnitNotCountInTotal = ["item"];
 export function calculateTotal({ recipe, inventories }) {
-  const calculator = window.Service.Registry.get("calculator");
+  const calculator = registry.get("calculator");
   let stepWeightTotal = 0;
   let stepQuantityTotal = 0;
   let itemCostTotal = 0;
@@ -58,7 +59,7 @@ function countInTotal(productType) {
   );
 }
 function getItemCost(recipe, step, item) {
-  const calculator = window.Service.Registry.get("calculator");
+  const calculator = registry.get("calculator");
   let itemCost = 0;
   let purchaseQuantity =
     recipe.RecipeQuantity * (countInTotal(step.Format) ? recipe.Serving : 1);
