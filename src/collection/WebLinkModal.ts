@@ -89,7 +89,7 @@ function Link(link: string) {
   div.className = "d-flex mb-1";
   div.innerHTML = /* HTML */ `
     <input type="text" class="form-control weblink-input" value="${link}" />
-    <a href="${link}" class="btn btn-default">Link</a>
+    <a href="${link}" target="_blank" class="btn btn-default">Link</a>
   `;
   const input = div.querySelector("input") as HTMLInputElement;
   const a = div.querySelector("a") as HTMLAnchorElement;

@@ -4,6 +4,7 @@ import {
   getDateExpiration,
   slugify,
 } from "./Util.js";
+import { PriceInput } from "../PriceInput.ts";
 import { OrderItem } from "@/Object/OrderItem";
 class ProductPopup {
   constructor(id) {
@@ -21,6 +22,7 @@ class ProductPopup {
       cellSelected: "stock",
     };
     this.convert = new window.convertStockValueGlobal();
+    this.PriceInput = PriceInput();
     this.render();
   }
 
@@ -40,10 +42,11 @@ class ProductPopup {
     this.state.expDate = date && date.isValid() ? date.format("YYYY-MM") : "-";
     this.state.avg = calculateSavg(product);
     this.state.selectedKey = null;
-    this.state.type = ["stock", "avg", "order"].includes(type)
+    this.state.type = ["stock", "avg", "order", "retail-price"].includes(type)
       ? type
       : this.state.type;
     this.state.firstSelect = type;
+    this.resetView();
     switch (this.state.type) {
       case "order":
         this.state.input = this._applyAvgRule(this.state.avg);
@@ -52,6 +55,11 @@ class ProductPopup {
       case "avg":
         this.state.input = this._applyAvgRule(this.state.avg);
         this.state.cellSelected = "avg";
+        break;
+      case "retail-price":
+        this.state.input = "";
+        this.state.cellSelected = "retail-price";
+        this.swtichPriceView();
         break;
       default:
         this.state.cellSelected = "stock";
@@ -99,6 +107,7 @@ class ProductPopup {
     const key = $(e.currentTarget).data("key");
     this.state.type = key;
     this.state.cellSelected = key;
+    this.resetView();
     switch (key) {
       case "avg": {
         let avg = this._applyAvgRule(Math.round(this.state.avg * 10) / 10);
@@ -108,6 +117,10 @@ class ProductPopup {
       }
       case "stock":
         this.state.input = "";
+        break;
+      case "retail-price":
+        this.state.input = "";
+        this.swtichPriceView();
         break;
       default:
         this.state.input = "";
@@ -119,6 +132,15 @@ class ProductPopup {
     this.state.input += v;
     this.state.selectedKey = v;
     this._updateDisplay();
+  }
+  swtichPriceView() {
+    this.inputWrapper.append(this.PriceInput);
+    this.PriceInput.update('');
+    this.input.style.display = 'none';
+  }
+  resetView() {
+    this.PriceInput.remove();
+    this.input.style.display = 'block';
   }
 
   _onClear() {
@@ -154,9 +176,46 @@ class ProductPopup {
         }
         break;
       }
+      case "retail-price":
+        this.updatePrice();
+        break;
       default:
-        alert(`${this.state.type} not found`);
+        alert(`update ${this.state.type} not implemented`);
         this.hide();
+    }
+  }
+  async updatePrice() {
+    const input = this.state.input;
+    const product = this.product;
+    const variation = this.variation;
+    const sku = this.variation.sku;
+    const response = await fetch(
+      "./shop/products-template.php?action=updatePrice",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          product: product.Product,
+          category: product.category,
+          sku,
+          value: input,
+        }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      },
+    );
+    const json = await response.json();
+    this.hide();
+    if (!json.success) {
+      alert(json.message);
+      return;
+    }
+    if (json.value) {
+      this.row.find(".retail-price").text(json.value.toFixed(2));
+      variation.RetailMarkup = json.value;
+      product.Retail[variation.sku].RetailMarkup = json.value;
+      this.row.data("variation", variation.toJSON());
+      this.row.data("item", product.toJSON());
     }
   }
   async _addToCart() {
@@ -173,14 +232,21 @@ class ProductPopup {
     }
     const purchaseProduct = rs.product;
     if (purchaseProduct.Retail[sku] === undefined) {
-      alert(`SKU ${sku} not found in purchase product ${purchaseProduct.Product}`);
+      alert(
+        `SKU ${sku} not found in purchase product ${purchaseProduct.Product}`,
+      );
       return;
     }
-    const productCost = window.inventoryListModel.purchaseCalculator.calculateCost(
-      purchaseProduct,
-      purchaseProduct.Retail[sku],
-    );
-    const feePacking = window.inventoryListModel.purchaseCalculator.getFeePacking(product.category, purchaseProduct.Retail[sku]);
+    const productCost =
+      window.inventoryListModel.purchaseCalculator.calculateCost(
+        purchaseProduct,
+        purchaseProduct.Retail[sku],
+      );
+    const feePacking =
+      window.inventoryListModel.purchaseCalculator.getFeePacking(
+        product.category,
+        purchaseProduct.Retail[sku],
+      );
     const orderCost = productCost + feePacking;
     let ReqData = {
       product: product.Product,
@@ -276,6 +342,9 @@ class ProductPopup {
     this.$el.find(".avg").text(Math.round(this.state.avg * 10) / 10);
     this.$el.find(".expDate").text(this.state.expDate);
     this.$el.find(".input").text(this.state.input);
+    if (this.PriceInput.checkVisibility()) {
+      this.PriceInput.update(this.state.input);
+    }
 
     this.$el.find(".numkey").each((_, el) => {
       $(el).toggleClass(
@@ -297,57 +366,65 @@ class ProductPopup {
       $("body").append(this.$el);
       this.bindEvents();
     }
-    this.$el.html(String.raw`
-        <div class="popup-overlay">
-            <div class="popup">
+    this.$el.html(/* HTML */ `
+      <div class="popup-overlay">
+        <div class="popup">
+          <button class="popup__close" id="btn-close">&times;</button>
+          <p class="popup__name" id="product-name">${this.product?.Product}</p>
 
-            <button class="popup__close" id="btn-close">&times;</button>
-            <p class="popup__name" id="product-name">${this.product?.Product}</p>
-
-            <div class="popup__info">
-                <div class="popup__info-cell cell-select" data-key="stock">
-                <span class="popup__info-label">Stock</span>
-                <span class="popup__info-value stock">${this.state.stock}</span>
-                </div>
-                <div class="popup__info-cell cell-select" data-key="avg">
-                <span class="popup__info-label">Buy</span>
-                <span class="popup__info-value avg">0</span>
-                </div>
-                <div class="popup__info-cell">
-                <span class="popup__info-label">Price</span>
-                <span class="popup__info-value price">${this.state.price}</span>
-                </div>
-                <div class="popup__info-cell">
-                <span class="popup__info-label">Exp</span>
-                <span class="popup__info-value expDate">${this.state.expDate}</span>
-                </div>
+          <div class="popup__info">
+            <div class="popup__info-cell cell-select" data-key="stock">
+              <span class="popup__info-label">Stock</span>
+              <span class="popup__info-value stock">${this.state.stock}</span>
             </div>
-
-            <div class="input-wrap">
-                <span class="input"></span>
+            <div class="popup__info-cell cell-select" data-key="avg">
+              <span class="popup__info-label">Buy</span>
+              <span class="popup__info-value avg">0</span>
             </div>
+            <div class="popup__info-cell cell-select" data-key="retail-price">
+              <span class="popup__info-label">Price</span>
+              <span class="popup__info-value price">${this.state.price}</span>
+            </div>
+            <div class="popup__info-cell">
+              <span class="popup__info-label">Exp</span>
+              <span class="popup__info-value expDate"
+                >${this.state.expDate}</span
+              >
+            </div>
+          </div>
 
-            <div class="popup__body">
-                <img class="popup__image" src="product.jpg" alt="product" />
-                <div class="popup__numpad">
-                ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
-                  .map(
-                    (n) => `
+          <div class="input-wrap">
+            <span class="input"></span>
+          </div>
+
+          <div class="popup__body">
+            <img class="popup__image" src="product.jpg" alt="product" />
+            <div class="popup__numpad">
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+                .map(
+                  (n) => `
                     <button class="popup__key numkey" data-val="${n}">${n}</button>
                 `,
-                  )
-                  .join("")}
-                    <button class="popup__action" id="btn-clear">clear</button>
-                    <button class="popup__key numkey" data-val="0">0</button>
-                    <button class="popup__action popup__action--confirm update" id="btn-update">update</button>
-                </div>
+                )
+                .join("")}
+              <button class="popup__action" id="btn-clear">clear</button>
+              <button class="popup__key numkey" data-val="0">0</button>
+              <button
+                class="popup__action popup__action--confirm update"
+                id="btn-update"
+              >
+                update
+              </button>
             </div>
-            <p class="popup__status message" id="status-msg"></p>
-            <div id="chart"></div>
-            </div>
+          </div>
+          <p class="popup__status message" id="status-msg"></p>
+          <div id="chart"></div>
         </div>
-        `);
+      </div>
+    `);
     this.$el.hide(); // start hidden
+    this.inputWrapper = document.querySelector(`#${this.id} .input-wrap`);
+    this.input = document.querySelector(`#${this.id} .input`);
   }
 }
 export default ProductPopup;
