@@ -8,10 +8,10 @@ import { ShopVariation } from '@/Object/ShopVariation';
 
 $(document).ready(() => {
     const container = $('#contenainer');
+    if (container.data('update-popup')) return;
     const popup = new ProductPopup('product-popup');
     const selectPopup = new SelectPopup('select-popup');
 
-    if (container.data('update-popup')) return;
     container.on('click', 'tr.product', function (e) {
         const product = new ShopProduct($(this).data('item'))
         const variation = $(this).data('variation');

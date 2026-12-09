@@ -15,6 +15,7 @@ class ProductPopup {
       price: 0,
       expDate: "",
       avg: "",
+      ordered: 0,
       selectedKey: null,
       input: "",
       type: "stock",
@@ -32,15 +33,22 @@ class ProductPopup {
     this.product = product;
     this.variation = variation;
     this.state.stock = calculateStockTotal(product);
-    let retailBodiShop = window.inventoryListModel.cal.calculateRetailUniversal(
-      product,
-      variation,
-      "bodishop",
-    );
+    this.state.ordered = product?.OrderItem?.OrderQuantity ?? 0;
+    let retailBodiShop = variation?.RetailMarkup ?? 0;
     this.state.price = retailBodiShop;
+    let tempVariation = Object.assign({}, this.variation);
+    tempVariation.RetailUnitPrice = "auto";
+    this.state.newprice = product.OrderItem?.OrderQuantity
+      ? window.inventoryListModel.purchaseCalculator.calculateRetailUniversal(
+          product,
+          tempVariation,
+          "bodishop",
+          product.OrderItem.OrderPrice,
+        )
+      : retailBodiShop;
     let date = getDateExpiration(product);
     this.state.expDate = date && date.isValid() ? date.format("YYYY-MM") : "-";
-    this.state.avg = calculateSavg(product);
+    this.state.avg = Math.round(calculateSavg(product));
     this.state.selectedKey = null;
     this.state.type = ["stock", "avg", "order", "retail-price"].includes(type)
       ? type
@@ -49,8 +57,8 @@ class ProductPopup {
     this.resetView();
     switch (this.state.type) {
       case "order":
-        this.state.input = this._applyAvgRule(this.state.avg);
-        this.state.cellSelected = "avg";
+        this.state.input = this.state.ordered;
+        this.state.cellSelected = "order";
         break;
       case "avg":
         this.state.input = this._applyAvgRule(this.state.avg);
@@ -59,7 +67,7 @@ class ProductPopup {
       case "retail-price":
         this.state.input = "";
         this.state.cellSelected = "retail-price";
-        this.swtichPriceView();
+        this.switchPriceView();
         break;
       default:
         this.state.cellSelected = "stock";
@@ -86,7 +94,6 @@ class ProductPopup {
   hide() {
     this.$el.hide();
   }
-
   bindEvents() {
     // these never get called again
     this.$el.on("click", ".popup-overlay", (e) => this._onOverLayClick(e));
@@ -119,8 +126,9 @@ class ProductPopup {
         this.state.input = "";
         break;
       case "retail-price":
+      case "newprice":
         this.state.input = "";
-        this.swtichPriceView();
+        this.switchPriceView();
         break;
       default:
         this.state.input = "";
@@ -133,14 +141,14 @@ class ProductPopup {
     this.state.selectedKey = v;
     this._updateDisplay();
   }
-  swtichPriceView() {
+  switchPriceView() {
     this.inputWrapper.append(this.PriceInput);
-    this.PriceInput.update('');
-    this.input.style.display = 'none';
+    this.PriceInput.update("");
+    this.input.style.display = "none";
   }
   resetView() {
     this.PriceInput.remove();
-    this.input.style.display = 'block';
+    this.input.style.display = "block";
   }
 
   _onClear() {
@@ -179,6 +187,10 @@ class ProductPopup {
       case "retail-price":
         this.updatePrice();
         break;
+      case "order":
+      case "newprice":
+        this.updateOrdered();
+        break;
       default:
         alert(`update ${this.state.type} not implemented`);
         this.hide();
@@ -198,6 +210,8 @@ class ProductPopup {
           category: product.category,
           sku,
           value: input,
+          ordered: this.state.ordered ? this.state.ordered : 1,
+          cost: product.OrderItem?.OrderPrice,
         }),
         headers: {
           "Content-Type": "application/json",
@@ -217,6 +231,56 @@ class ProductPopup {
       this.row.data("variation", variation.toJSON());
       this.row.data("item", product.toJSON());
     }
+  }
+  async updateOrdered() {
+    const product = this.product;
+    const variation = this.variation;
+    if (!product.OrderItem?.OrderDate) {
+      alert("OrderDate not found, can't update");
+      return;
+    }
+    const ordered =
+      this.state.type === "order"
+        ? this.state.input === ""
+          ? this.state.ordered
+          : this.state.input
+        : this.state.ordered;
+    const newprice =
+      this.state.type === "newprice"
+        ? this.state.input === ""
+          ? this.state.newprice
+          : this.state.input / 100
+        : this.state.newprice;
+    const response = await fetch(
+      "./shop/products-template.php?action=updateOrdered",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          orderDate: product.OrderItem.OrderDate,
+          product: product.OrderItem.OrderProduct,
+          category: product.category,
+          sku: variation.sku,
+          cost: product.OrderItem.OrderPrice,
+          ordered,
+          newprice,
+        }),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      },
+    );
+    const json = await response.json();
+    if (!json.success) {
+      alert(json.error);
+      return;
+    }
+    this.row.find(".Delivery").text(ordered);
+    this.hide();
+    this.product.Suppliers = json.Suppliers;
+    this.product.OrderItem.OrderQuantity = ordered;
+    variation.RetailMarkup = newprice;
+    this.row.data("item", this.product.toJSON());
+    this.row.data("variation", variation.toJSON());
   }
   async _addToCart() {
     this.$el.find(".update").prop("disabled", true);
@@ -336,9 +400,13 @@ class ProductPopup {
         `${this.product.Product} - ${this.variation.RetailSize} ${this.variation.RetailUnit}`,
       );
     this.$el.find(".stock").text(Math.round(this.state.stock));
+    this.$el.find(".ordered").text(Math.round(this.state.ordered));
     this.$el
       .find(".price")
       .text((Math.round(this.state.price * 100) / 100).toFixed(2));
+    this.$el
+      .find(".newprice")
+      .text((Math.round(this.state.newprice * 100) / 100).toFixed(2));
     this.$el.find(".avg").text(Math.round(this.state.avg * 10) / 10);
     this.$el.find(".expDate").text(this.state.expDate);
     this.$el.find(".input").text(this.state.input);
@@ -393,6 +461,19 @@ class ProductPopup {
             </div>
           </div>
 
+          <div class="popup__info">
+            <div></div>
+            <div class="popup__info-cell cell-select" data-key="order">
+              <span class="popup__info-label">Ordered</span>
+              <span class="popup__info-value ordered"
+                >${this.state.ordered}</span
+              >
+            </div>
+            <div class="popup__info-cell cell-select" data-key="newprice">
+              <span class="popup__info-label">Price</span>
+              <span class="popup__info-value newprice">0</span>
+            </div>
+          </div>
           <div class="input-wrap">
             <span class="input"></span>
           </div>
