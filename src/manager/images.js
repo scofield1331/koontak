@@ -1,4 +1,5 @@
 import { Images } from "@/Bakery/images";
+import { searchProduct, updateProduct } from "./init";
 
 export class PurchaseImages extends Images {
   constructor(id, { page }) {
@@ -19,7 +20,7 @@ export class PurchaseImages extends Images {
       datetime: moment().format("YYYY-MM-DD HH:mm:ss"),
       replace: 1,
       change: {
-        Images: this.get()
+        Images: this.get(),
       },
     };
     $.ajax({
@@ -28,8 +29,11 @@ export class PurchaseImages extends Images {
       url: this.baseUrl + "/dispatcher.php?action=update",
       contentType: "application/json",
       data: JSON.stringify(log),
-    }).then((rs) => {
+    }).then(async (rs) => {
       if (rs.success) {
+        const product = await searchProduct(item.Product);
+        product.Images = this.get();
+        updateProduct(product);
         if (rs.Product && rs.Product != log.product) {
           this.page.getProduct().Product = rs.Product;
         }
