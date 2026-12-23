@@ -1,3 +1,4 @@
+import { getTotalPurchase } from "./Shopping";
 interface Row extends HTMLTableRowElement {
   getName: () => TimeName;
   getCell: (index: number) => Cell;
@@ -42,6 +43,7 @@ export type Week = Partial<Record<`${Day}${TimeName}`, string>> & {
   Wage?: string | number;
   HourTotal?: string;
   PaidDate?: string;
+  payment: string;
 };
 
 const SAVE_URL = "../staff/staff-template.php?action=save";
@@ -90,9 +92,10 @@ export function Schedule(weeks: Week[]) {
     index: 0,
   };
   const week = () => weeks[state.index]!; // always read the current week through this
-
   const schedule = document.createElement("table") as HTMLTableElement & {
     refresh: () => void;
+    getWeek: () => Week;
+    update: (w: Week) => void;
   };
   schedule.className = "schedule";
   schedule.innerHTML = /* HTML */ `<thead>
@@ -103,13 +106,13 @@ export function Schedule(weeks: Week[]) {
           <span class="date"></span>
           <a href="#" class="next">&gt;&gt;&gt;</a>
         </th>
-        <th class="total"></th>
+        <td>Shopping: <span class="shopping"></span></td>
       </tr>
       <tr>
         ${daysOfWeek
           .map((d) => `<th class="day" data-day="${d}">${d.slice(0, 3)}</th>`)
           .join("")}
-        <td></td>
+        <th class="total"></th>
       </tr>
     </thead>
     <tbody></tbody>
@@ -119,6 +122,7 @@ export function Schedule(weeks: Week[]) {
   const hoursEl = schedule.querySelector(".hours") as HTMLElement;
   const dateEl = schedule.querySelector(".date") as HTMLElement;
   const totalEl = schedule.querySelector(".total") as HTMLElement;
+  const shoppingEl = schedule.querySelector(".shopping") as HTMLElement;
 
   timeName.forEach((name, i) => {
     state.rows[i] = Row(name, week());
@@ -128,6 +132,7 @@ export function Schedule(weeks: Week[]) {
   // ---------- render: push the current week into the existing cells ----------
   function render() {
     const w = week();
+    const shopping = getTotalPurchase(w);
     state.rows.forEach((row) => {
       daysOfWeek.forEach((day, i) => {
         row.getCell(i).update(w[`${day}${row.getName()}`] ?? "");
@@ -136,7 +141,9 @@ export function Schedule(weeks: Week[]) {
     tfoot.replaceChildren(FooterRow(state.rows));
     dateEl.textContent = w.Date;
     hoursEl.textContent = `${w.HourTotal ?? 0}h`;
-    totalEl.textContent = `${parseFloat(w.PaidTotal).toFixed(2)}$`;
+    const payment = Number(w.HourTotal) * Number(w.Wage);
+    totalEl.textContent = `${(Math.round(payment * 100) / 100).toFixed(2)}$`;
+    shoppingEl.textContent = `-${shopping}$`;
     totalEl.classList.toggle("paid", !!w.PaidDate);
   }
 
@@ -176,11 +183,10 @@ export function Schedule(weeks: Week[]) {
       (parseFloat(String(week().Wage)) || 0)
     ).toFixed(2);
 
-    openDayModal(day, (times) => {
+    openDayModal(week(), day, (times) => {
       const changes = Object.fromEntries(
         timeName.map((n, k) => [`${day}${n}`, times[k] ?? "00:00"]),
       );
-      console.log("test", times, changes);
       save(changes, day, { PrevPaidAmount: prevPaid });
     });
   }
@@ -225,6 +231,11 @@ export function Schedule(weeks: Week[]) {
   });
 
   schedule.refresh = render; // so other tabs can ask Schedule to redraw
+  schedule.getWeek = week;
+  schedule.update = (w: Week) => {
+    const week = weeks.find((x) => x.Date === w.Date);
+    if (week) Object.assign(week, w);
+  };
   render();
   return schedule;
 }
@@ -377,7 +388,11 @@ function openAdjust(currentSeconds: number, onApply: (time: string) => void) {
   document.body.append(dlg);
   dlg.showModal();
 }
-function openDayModal(day: Day, onApply: (times: string[]) => void) {
+function openDayModal(
+  week: Week,
+  day: Day,
+  onApply: (times: string[]) => void,
+) {
   const dlg = document.createElement("dialog");
   dlg.className = "day-modal";
   dlg.innerHTML = /* HTML */ ` <form method="dialog">
@@ -402,6 +417,10 @@ function openDayModal(day: Day, onApply: (times: string[]) => void) {
   </form>`;
 
   const form = dlg.querySelector("form") as HTMLFormElement;
+  const sh = form.elements.namedItem("sh") as HTMLInputElement;
+  const sm = form.elements.namedItem("sm") as HTMLInputElement;
+  const eh = form.elements.namedItem("eh") as HTMLInputElement;
+  const em = form.elements.namedItem("em") as HTMLInputElement;
   const num = (name: string) =>
     Number((form.elements.namedItem(name) as HTMLInputElement).value);
 
@@ -413,6 +432,19 @@ function openDayModal(day: Day, onApply: (times: string[]) => void) {
     const input = e.target as HTMLElement;
     if (input instanceof HTMLInputElement) clampInput(input);
   });
+  function addPasteEvent(hourEl: HTMLInputElement, minEl: HTMLInputElement) {
+    hourEl.addEventListener("paste", (e) => {
+      const text = e.clipboardData?.getData("text").trim() ?? "";
+      const match = /(\d{1,2}):(\d{2})/.exec(text);
+      if (!match) return; // not a time, let the normal paste happen
+      e.preventDefault();
+      hourEl.value = match[1]!;
+      minEl.value = match[2]!;
+      minEl.focus();
+    });
+  }
+  addPasteEvent(sh, sm);
+  addPasteEvent(eh, em);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const start = num("sh") * 3600 + num("sm") * 60;
@@ -422,13 +454,16 @@ function openDayModal(day: Day, onApply: (times: string[]) => void) {
     let remaining = end - start;
     if (remaining < 0) remaining += 86400; // crosses midnight
 
-    const times = timeName.map((_, i) => {
-      const last = i === timeName.length - 1;
-      const seconds = last ? remaining : Math.min(remaining, 7200);
-      remaining -= seconds;
-      return timeToString(seconds) || "00:00";
-    });
-
+    // const times = timeName.map((_, i) => {
+    //   const last = i === timeName.length - 1;
+    //   const seconds = last ? remaining : Math.min(remaining, 7200);
+    //   remaining -= seconds;
+    //   return timeToString(seconds) || "00:00";
+    // });
+    const time = getTime(week[`${day}Start`]);
+    const timeBefore = time !== false ? time : 0;
+    remaining += timeBefore;
+    const times = [timeToString(remaining), week[`${day}Pause`] ?? '00:00', week[`${day}PauseEnd`] ?? '00:00', week[`${day}End`] ?? '00:00'];
     onApply(times);
     close();
   });

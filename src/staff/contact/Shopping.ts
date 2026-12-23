@@ -237,7 +237,6 @@ export function Shopping(props: ShoppingProps) {
 
   async function loadPrice() {
     const p = state.product;
-    console.log('loadprice', p);
     if (!p) return;
     const res = await post(PRICE_URL, {
       data: {
@@ -336,7 +335,7 @@ export function Shopping(props: ShoppingProps) {
   return root;
 }
 
-function getTotalPurchase(data: any): number {
+export function getTotalPurchase(data: any): number {
     if (data.Order && data.Order[0] && data.Order[0].OrderTotal) {
         return data.Order[0].OrderTotal;
     }

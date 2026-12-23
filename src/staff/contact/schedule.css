@@ -54,6 +54,10 @@
   color: red;
   border-color: red;
 }
+.schedule .total.paid {
+  background-color: #fda3a3;
+  color: #000;
+}
 .schedule tfoot td {
   background: #ffc;
   font-size: 16px;

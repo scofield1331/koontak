@@ -1,7 +1,8 @@
 import { renderExpirationDatPanel } from "./ExpirationDatePanel";
 // import { renderMarkupOptionPanel } from "./MarkupOptionPanel";
 import { DecryptCardModal } from "./TextViewModal";
-import '@/shared/scope.scss';
+import { createStateManager } from "./AddressStatePanel";
+import "@/shared/scope.scss";
 const decryptCardModal = DecryptCardModal();
 window.settingPage = {
   component: { decryptCardModal },
@@ -12,5 +13,8 @@ fetch("../setting/setting-template.php?action=load")
   .then((data) => {
     window.inventoryListModel.load(data);
     renderExpirationDatPanel(data.setting, data.formats);
-    // renderMarkupOptionPanel(data.setting, data.formats);
+    const addressStates = data.addressStates;
+    window.settingPage.component.stateManager = createStateManager(document.getElementById("AddressStatePanel"), {
+      data: addressStates,
+    });
   });
