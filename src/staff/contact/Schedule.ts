@@ -346,8 +346,7 @@ function openAdjust(currentSeconds: number, onApply: (time: string) => void) {
     <button data-add="10">10 mins</button>
     <button data-add="30">30 mins</button>
     <button data-add="60">60 mins</button>
-    <button data-add="120" class="plus">+2 hrs</button>
-    <button data-action="workoff" class="minus">-2hrs (workoff)</button>
+    <button data-add="120">2 hours</button>
     <div class="sum">Total: [<span>0:00</span>]</div>
     <button data-action="reduce" class="minus">Reduce</button>
     <button data-action="addup" class="plus">Addup</button>`;
@@ -372,9 +371,6 @@ function openAdjust(currentSeconds: number, onApply: (time: string) => void) {
     }
 
     switch (btn.dataset.action) {
-      case "workoff":
-        onApply("00:00");
-        break;
       case "reduce":
         if (minutes) onApply(timeToString(currentSeconds - minutes * 60));
         break;
@@ -463,7 +459,12 @@ function openDayModal(
     const time = getTime(week[`${day}Start`]);
     const timeBefore = time !== false ? time : 0;
     remaining += timeBefore;
-    const times = [timeToString(remaining), week[`${day}Pause`] ?? '00:00', week[`${day}PauseEnd`] ?? '00:00', week[`${day}End`] ?? '00:00'];
+    const times = [
+      timeToString(remaining),
+      week[`${day}Pause`] ?? "00:00",
+      week[`${day}PauseEnd`] ?? "00:00",
+      week[`${day}End`] ?? "00:00",
+    ];
     onApply(times);
     close();
   });
