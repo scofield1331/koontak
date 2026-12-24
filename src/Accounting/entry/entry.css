@@ -1,0 +1,93 @@
+.mb {
+  font:
+    15px "Times New Roman",
+    serif;
+  color: #000;
+  background: #fff;
+  border-collapse: collapse;
+}
+.mb td {
+  border: 1px solid #000;
+  padding: 1px 6px;
+  height: 21px;
+  vertical-align: top;
+}
+.mb .week {
+  background: #cff;
+  color: #00f;
+  font-weight: bold;
+  text-align: center;
+}
+.mb .btn-cell {
+  background: #f9c;
+  text-align: center;
+  padding: 0;
+}
+.mb button {
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.mb .btn-cell button {
+  width: 100%;
+  height: 100%;
+}
+.mb .num {
+  background: #ff9;
+  text-align: center;
+  width: 90px;
+}
+.mb .left {
+  color: #00f;
+  width: 90px;
+}
+.mb .right {
+  color: #930;
+  width: 100px;
+}
+.mb .names {
+  width: 230px;
+}
+.mb input {
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  text-align: center;
+}
+.mb .names input {
+  text-align: left;
+}
+.mb input::placeholder {
+  color: #630;
+  opacity: 1;
+}
+.mb input:focus,
+.mb button:focus-visible {
+  outline: 2px solid #282;
+}
+.mb .line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+}
+.mb .names input {
+  color: #930;
+}
+.mb .total {
+  justify-content: center;
+  font-weight: bold;
+}
+.mb .add,
+.mb .remove {
+  padding: 0 4px;
+}
+.mb .add {
+  color: #060;
+}
+.mb .remove {
+  color: #c00;
+}
