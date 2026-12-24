@@ -1,9 +1,9 @@
 export type NamedEntries = Record<string, string>; // { "Evoice 1123 fee": "25.01" }
 export type CapitalData = Record<string, number> & {
-  type: 'capital'
+  type: "capital";
 };
 export type ExpenseData = Record<string, number | NamedEntries> & {
-  type: 'expense'
+  type: "expense";
 };
 
 export interface MoneyBoardOptions {
@@ -26,45 +26,45 @@ interface Line {
   amount: string;
 }
 
-  // [label, key]; null = empty row
-  const capitalRows: CapitalRow[] = [
-    ["employee", "CashBankEmployee"],
-    ["sales", "CashBankSales"],
-    ["expense", "CashBankExpense"],
-    ["purchase", "CashBankPurchase"],
-    ["Cash", "CashBankCash"],
-    ["Amazon", "CashHoldAmazon"],
-    ["ebay", "CashHoldEbay"],
-    ["etsy", "CashHoldEtsy"],
-    ["paypal", "CashHoldBODi"],
-    ["Holistic", "CashHoldHolistic1"],
-    ["Holistic", "CashHoldHolistic2"],
-  ];
-  // [label, key, hasNamedEntries]
-  const expenseRows: ExpenseRow[] = [
-    ["Production", "ProductionCost"],
-    ["programer", "ProgrammerCost"],
-    ["Sales", "ShopClerkCost"],
-    ["Tax Fee", "TaxCost"],
-    ["Designer", "DesignerCost"],
-    ["Job Ads", "JobAdsCost"],
-    ["Rent", "RentCost"],
-    ["Electric", "HydroCost"],
-    ["Heat", "HeatCost"],
-    ["Water", "WaterCost"],
-    ["Insurance", "InsurLiabilityCost"],
-    ["Commnication", "CommunicationCost", true],
-    ["Marketing", "MarketingCost", true],
-    ["Furnitures", "FurnituresCost", true],
-    ["Divers", "DiversCost", true],
-    ["Investment", "InvestmentCost", true],
-    ["Equipment", "EquipmentCost", true],
-    ["alibaba", "AlibabaCost"],
-    ["trafa", "TrafaCost"],
-    ["ups C391", "UpsC391Cost"],
-    ["ups 286A", "Ups286ACost"],
-    ["dhl", "DhlCost"],
-  ];
+// [label, key]; null = empty row
+const capitalRows: CapitalRow[] = [
+  ["employee", "CashBankEmployee"],
+  ["sales", "CashBankSales"],
+  ["expense", "CashBankExpense"],
+  ["purchase", "CashBankPurchase"],
+  ["Cash", "CashBankCash"],
+  ["Amazon", "CashHoldAmazon"],
+  ["ebay", "CashHoldEbay"],
+  ["etsy", "CashHoldEtsy"],
+  ["paypal", "CashHoldBODi"],
+  ["Holistic", "CashHoldHolistic1"],
+  ["Holistic", "CashHoldHolistic2"],
+];
+// [label, key, hasNamedEntries]
+const expenseRows: ExpenseRow[] = [
+  ["Production", "ProductionCost"],
+  ["programer", "ProgrammerCost"],
+  ["Sales", "ShopClerkCost"],
+  ["Tax Fee", "TaxCost"],
+  ["Designer", "DesignerCost"],
+  ["Job Ads", "JobAdsCost"],
+  ["Rent", "RentCost"],
+  ["Electric", "HydroCost"],
+  ["Heat", "HeatCost"],
+  ["Water", "WaterCost"],
+  ["Insurance", "InsurLiabilityCost"],
+  ["Commnication", "CommunicationCost", true],
+  ["Marketing", "MarketingCost", true],
+  ["Furnitures", "FurnituresCost", true],
+  ["Divers", "DiversCost", true],
+  ["Investment", "InvestmentCost", true],
+  ["Equipment", "EquipmentCost", true],
+  ["alibaba", "AlibabaCost"],
+  ["trafa", "TrafaCost"],
+  ["ups C391", "UpsC391Cost"],
+  ["ups 286A", "Ups286ACost"],
+  ["dhl", "DhlCost"],
+];
 
 function getCapitalFields() {
   return capitalRows.map((row) => row && row[1]);
@@ -94,7 +94,7 @@ export function EntryPanel(
     return Number(value || 0);
   }
 
-function grandTotal(data: CapitalData | ExpenseData): number {
+  function grandTotal(data: CapitalData | ExpenseData): number {
     console.log(Object.entries(data));
     const fields =
       data.type == "capital" ? getCapitalFields() : getExpenseFields();
@@ -109,7 +109,6 @@ function grandTotal(data: CapitalData | ExpenseData): number {
         }, 0),
     );
   }
-  
 
   function getEntries(key: string): NamedEntries {
     const value = expense[key];
@@ -263,14 +262,16 @@ function grandTotal(data: CapitalData | ExpenseData): number {
       }
 
       html += /* HTML */ `
-      <tr>
-        <td class="left">${left ? left[0] : ""}</td>
-        <td class="num">${left ? amountInput("capital", left[1], capital[left[1]]) : ""}</td>
-        <td class="right">${right ? right[0] : ""}</td>
-        <td class="names">${names}</td>
-        <td class="num">${values}</td>
-      </tr>
-    `;
+        <tr>
+          <td class="left">${left ? left[0] : ""}</td>
+          <td class="num">
+            ${left ? amountInput("capital", left[1], capital[left[1]]) : ""}
+          </td>
+          <td class="right">${right ? right[0] : ""}</td>
+          <td class="names">${names}</td>
+          <td class="num">${values}</td>
+        </tr>
+      `;
     }
 
     root.innerHTML = `${html}</table>`;
