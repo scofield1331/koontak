@@ -98,7 +98,7 @@ export function createStateManager(
         return other.value === editingValue ? item : other;
       });
     }
-
+    items.sort((a, b) => a.value.localeCompare(b.value));
     resetForm();
     commit();
   }
