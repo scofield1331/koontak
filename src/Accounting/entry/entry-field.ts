@@ -1,7 +1,31 @@
 import type { NamedEntries } from "./EntryPanel";
 
+export const DEBIT_TYPES = [
+  "bank",
+  "card",
+  "zelle",
+  "cash",
+  "wire",
+  "paypal",
+] as const;
+export type Debit = (typeof DEBIT_TYPES)[number];
+
+export interface EntryRecord {
+  DueDate: string; // "2026-12-23"
+  Subject: string;
+  Fee: string; // "25.01"
+  Debit: Debit;
+  Paid: string; // payment date, "" when unpaid
+}
+
 export type EntryMode = "update" | "transfer";
-export type LineField = "name" | "amount";
+export type LineField =
+  | "name"
+  | "dueDate"
+  | "subject"
+  | "amount"
+  | "debit"
+  | "paid";
 
 export interface LineError {
   index: number;
@@ -10,9 +34,39 @@ export interface LineError {
 }
 
 interface Line {
-  original: string | null; // saved name, null for a new line
+  original: EntryRecord | null; // saved record, null for a new line
   name: string;
+  dueDate: string;
+  subject: string;
   amount: string;
+  debit: string;
+  paid: string;
+}
+
+// a name holds one record, or an array when it has several
+function toList(value: EntryRecord | EntryRecord[] | undefined): EntryRecord[] {
+  if (!value) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+export function sumEntries(entries: NamedEntries): number {
+  let sum = 0;
+  for (const value of Object.values(entries)) {
+    for (const record of toList(value)) sum += Number(record.Fee);
+  }
+  return Math.round(sum * 100) / 100;
+}
+
+function toLine(name: string, record: EntryRecord | null): Line {
+  return {
+    original: record,
+    name: name,
+    dueDate: record?.DueDate ?? "",
+    subject: record?.Subject ?? "",
+    amount: "",
+    debit: record?.Debit ?? "bank",
+    paid: record?.Paid ?? "",
+  };
 }
 
 export function escapeHtml(text: string | number): string {
@@ -27,139 +81,189 @@ export function EntryField(key: string, getEntries: () => NamedEntries) {
 
   // rebuild the lines from saved data, dropping unsaved input
   function reset(): void {
-    lines = Object.keys(getEntries()).map(function (name): Line {
-      return { original: name, name: name, amount: "" };
-    });
+    lines = [];
+    for (const [name, value] of Object.entries(getEntries())) {
+      for (const record of toList(value)) lines.push(toLine(name, record));
+    }
+    ensureBlank();
   }
 
-  function total(): number {
-    const sum = Object.values(getEntries()).reduce(function (result, item) {
-      return result + Number(item);
-    }, 0);
-    return Math.round(sum * 100) / 100;
+  function input(
+    index: number,
+    field: LineField,
+    type: string,
+    value: string,
+  ): string {
+    return /* HTML */ `<input
+      type="${type}"
+      data-line="${key}"
+      data-index="${index}"
+      data-field="${field}"
+      value="${escapeHtml(value)}"
+      placeholder="${field}"
+      title="${field}"
+      aria-label="${key} ${field}"
+    />`;
   }
 
-  function renderNames(): string {
-    const inputs = lines
-      .map(function (line, index) {
-        return /* HTML */ `
-          <div class="line">
-            <input
-              data-line="${key}"
-              data-index="${index}"
-              data-field="name"
-              value="${escapeHtml(line.name)}"
-              placeholder="name"
-              aria-label="${key} name"
-            />
-            <button
-              type="button"
-              class="remove"
-              data-remove="${key}"
-              data-index="${index}"
-              aria-label="Remove entry"
-            >
-              ×
-            </button>
-          </div>
-        `;
-      })
-      .join("");
+  function renderNameRow(index: number): string {
+    const line = lines[index]!;
+    const options = DEBIT_TYPES.map(function (debit) {
+      const selected = debit === line.debit ? "selected" : "";
+      return `<option ${selected}>${debit}</option>`;
+    }).join("");
 
     return /* HTML */ `
       <div class="line">
-        <button type="button" class="add" data-add="${key}">+ add</button>
+        ${input(index, "name", "text", line.name)}
+        ${input(index, "subject", "text", line.subject)}
+        ${input(index, "dueDate", "date", line.dueDate)}
+        <select
+          data-line="${key}"
+          data-index="${index}"
+          data-field="debit"
+          title="debit"
+          aria-label="${key} debit"
+        >
+          ${options}
+        </select>
+        ${input(index, "paid", "date", line.paid)}
+        <button
+          type="button"
+          class="remove"
+          data-remove="${key}"
+          data-index="${index}"
+          aria-label="Remove entry"
+        >
+          ×
+        </button>
       </div>
-      ${inputs}
+    `;
+  }
+
+  function renderNames(): string {
+    const rows = lines.map((_, index) => renderNameRow(index)).join("");
+    // empty first line keeps the names level with the total
+    return `<div class="line"></div>${rows}`;
+  }
+
+  function renderValueRow(index: number): string {
+    const line = lines[index]!;
+    return /* HTML */ `
+      <div class="line">
+        <input
+          type="number"
+          step="0.01"
+          data-line="${key}"
+          data-index="${index}"
+          data-field="amount"
+          value="${escapeHtml(line.amount)}"
+          placeholder="${escapeHtml(line.original?.Fee ?? "")}"
+          title="fee"
+          aria-label="${key} fee"
+        />
+      </div>
     `;
   }
 
   function renderValues(): string {
-    const entries = getEntries();
-    const inputs = lines
-      .map(function (line, index) {
-        const saved = line.original === null ? "" : entries[line.original];
-        return /* HTML */ `
-          <div class="line">
-            <input
-              type="number"
-              step="0.01"
-              data-line="${key}"
-              data-index="${index}"
-              data-field="amount"
-              value="${escapeHtml(line.amount)}"
-              placeholder="${escapeHtml(saved ?? "")}"
-              aria-label="${key} amount"
-            />
-          </div>
-        `;
-      })
-      .join("");
+    const rows = lines.map((_, index) => renderValueRow(index)).join("");
 
     return /* HTML */ `
-      <div class="line total">${total()}</div>
-      ${inputs}
+      <div class="line total">${sumEntries(getEntries())}</div>
+      ${rows}
     `;
   }
 
-  function setInput(index: number, field: LineField, value: string): void {
+  // returns true when a new blank line was appended
+  function setInput(index: number, field: LineField, value: string): boolean {
     const line = lines[index];
     if (line) line[field] = value;
+    return ensureBlank();
   }
 
-  // returns the index of the new line
-  function addLine(): number {
-    lines.push({ original: null, name: "", amount: "" });
-    return lines.length - 1;
+  // there is always one blank line at the bottom
+  function ensureBlank(): boolean {
+    const last = lines[lines.length - 1];
+    if (last && isBlank(last)) return false;
+    lines.push(toLine("", null));
+    return true;
+  }
+
+  function count(): number {
+    return lines.length;
   }
 
   // returns true when saved data changed
   function removeLine(index: number): boolean {
     const line = lines[index];
     if (!line) return false;
-    if (line.original !== null) {
-      if (!confirm(`Remove "${line.original}"?`)) return false;
-      delete getEntries()[line.original];
+    const record = line.original;
+    if (record) {
+      const entries = getEntries();
+      const name = Object.keys(entries).find(function (item) {
+        return toList(entries[item]).includes(record);
+      });
+      if (name === undefined) return false;
+      if (!confirm(`Remove "${name} ${record.Subject}"?`)) return false;
+      const rest = toList(entries[name]).filter(function (item) {
+        return item !== record;
+      });
+      if (rest.length === 0) delete entries[name];
+      else entries[name] = rest.length === 1 ? rest[0]! : rest;
     }
     lines.splice(index, 1);
-    return line.original !== null;
+    ensureBlank();
+    return record !== null;
   }
 
   function isBlank(line: Line): boolean {
-    return line.original === null && !line.name.trim() && line.amount === "";
+    return (
+      line.original === null &&
+      !line.name.trim() &&
+      !line.subject &&
+      line.amount === ""
+    );
   }
 
   function validate(): LineError | null {
-    const used = new Set<string>();
     for (const [index, line] of lines.entries()) {
       if (isBlank(line)) continue;
-      const name = line.name.trim();
-      if (!name) return { index, field: "name", message: "enter a name" };
-      if (used.has(name))
-        return { index, field: "name", message: "name already used" };
+      if (!line.name.trim())
+        return { index, field: "name", message: "enter a name" };
       if (line.original === null && line.amount === "") {
-        return { index, field: "amount", message: "amount?" };
+        return { index, field: "amount", message: "fee?" };
       }
-      used.add(name);
     }
     return null;
   }
 
   // the entries as they should be saved; call validate() first
   function build(mode: EntryMode): NamedEntries {
-    const entries = getEntries();
-    const result: NamedEntries = {};
+    const groups = new Map<string, EntryRecord[]>();
     for (const line of lines) {
       if (isBlank(line)) continue;
-      let value = line.original === null ? 0 : Number(entries[line.original]);
+      let fee = Number(line.original?.Fee ?? 0);
       if (line.amount !== "") {
-        value =
-          mode === "transfer"
-            ? value + Number(line.amount)
-            : Number(line.amount);
+        fee =
+          mode === "transfer" ? fee + Number(line.amount) : Number(line.amount);
       }
-      result[line.name.trim()] = value.toFixed(2);
+      const name = line.name.trim();
+      const list = groups.get(name) ?? [];
+      list.push({
+        DueDate: line.dueDate,
+        Subject: line.subject.trim(),
+        Fee: fee.toFixed(2),
+        Debit: line.debit as Debit,
+        Paid: line.paid,
+      });
+      groups.set(name, list);
     }
+
+    const result: NamedEntries = {};
+    groups.forEach(function (list, name) {
+      result[name] = list.length === 1 ? list[0]! : list;
+    });
     return result;
   }
 
@@ -169,8 +273,10 @@ export function EntryField(key: string, getEntries: () => NamedEntries) {
     reset,
     renderNames,
     renderValues,
+    renderNameRow,
+    renderValueRow,
+    count,
     setInput,
-    addLine,
     removeLine,
     validate,
     build,

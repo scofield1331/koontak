@@ -1,4 +1,4 @@
-export type NamedEntries = Record<string, string>; // { "Evoice 1123 fee": "25.01" }
+export type NamedEntries = Record<string, EntryRecord | EntryRecord[]>;
 export type CapitalData = Record<string, number> & {
   type: "capital";
 };
@@ -12,8 +12,8 @@ export interface MoneyBoardOptions {
   onSave?: (capital: CapitalData, expense: ExpenseData) => void;
 }
 
-import { EntryField, escapeHtml } from "./entry-field";
-import type { EntryMode, LineField } from "./entry-field";
+import { EntryField, escapeHtml, sumEntries } from "./entry-field";
+import type { EntryMode, EntryRecord, LineField } from "./entry-field";
 
 type Side = "capital" | "expense";
 type CapitalRow = [label: string, key: string] | null;
@@ -40,11 +40,11 @@ const expenseRows: ExpenseRow[] = [
   ["Production", "ProductionCost"],
   ["programer", "ProgrammerCost"],
   ["Sales", "ShopClerkCost"],
-  ["Tax Fee", "TaxCost"],
+  ["Tax Fee", "TaxCost", true],
   ["Designer", "DesignerCost"],
-  ["Job Ads", "JobAdsCost"],
-  ["Rent", "RentCost"],
-  ["Electric", "HydroCost"],
+  ["Job Ads", "JobAdsCost", true],
+  ["Rent", "RentCost", true],
+  ["Electric", "HydroCost", true],
   ["Heat", "HeatCost"],
   ["Water", "WaterCost"],
   ["Insurance", "InsurLiabilityCost"],
@@ -80,13 +80,7 @@ export function EntryPanel(
   }
 
   function fieldTotal(value: number | NamedEntries | undefined): number {
-    if (typeof value === "object") {
-      return round(
-        Object.values(value).reduce(function (sum: number, item: string) {
-          return sum + Number(item);
-        }, 0),
-      );
-    }
+    if (typeof value === "object") return sumEntries(value);
     return Number(value || 0);
   }
 
@@ -145,8 +139,7 @@ export function EntryPanel(
   function render(): void {
     const capitalTotal = grandTotal(capital);
     const expenseTotal = grandTotal(expense);
-
-    let dataContent = '';
+    let dataContent = "";
     for (let i = 0; i < expenseRows.length; i++) {
       const left = capitalRows[i];
       const right = expenseRows[i];
@@ -174,36 +167,38 @@ export function EntryPanel(
         </tr>
       `;
     }
-
     let html = /* HTML */ `
       <table class="mb">
-        <tr>
-          <td class="left">THIS WEEK</td>
-          <td class="week" colspan="4">
-            ${round(capitalTotal - expenseTotal)}
-          </td>
-        </tr>
-        <tr>
-          <td class="btn-cell">
-            <button type="button" data-action="update">UPDATE</button>
-          </td>
-          <td class="num"><b>${capitalTotal}</b></td>
-          <td></td>
-          <td></td>
-          <td class="num">${-expenseTotal}</td>
-        </tr>
-        <tr>
-          <td class="btn-cell">
-            <button type="button" data-action="transfer">TRANSFER</button>
-          </td>
-          <td class="num"></td>
-          <td></td>
-          <td></td>
-          <td class="num"></td>
-        </tr>
+        <thead>
+          <tr>
+            <td class="left">THIS WEEK</td>
+            <td class="week" colspan="4">
+              ${round(capitalTotal - expenseTotal)}
+            </td>
+          </tr>
+          <tr>
+            <td class="btn-cell">
+              <button type="button" data-action="update">UPDATE</button>
+            </td>
+            <td class="num"><b>${capitalTotal}</b></td>
+            <td></td>
+            <td></td>
+            <td class="num">${-expenseTotal}</td>
+          </tr>
+          <tr>
+            <td class="btn-cell">
+              <button type="button" data-action="transfer">TRANSFER</button>
+            </td>
+            <td class="num"></td>
+            <td></td>
+            <td></td>
+            <td class="num"></td>
+          </tr>
+        </thead>
         ${dataContent}
       </table>
     `;
+
     root.innerHTML = `${html}`;
   }
 
@@ -262,14 +257,6 @@ export function EntryPanel(
     save();
   }
 
-  function addLine(key: string): void {
-    const field = fields[key];
-    if (!field) return;
-    const index = field.addLine();
-    render();
-    findLine(key, index, "name").focus();
-  }
-
   function removeLine(key: string, index: number): void {
     const changed = fields[key]?.removeLine(index);
     render();
@@ -283,14 +270,24 @@ export function EntryPanel(
     const index = Number(input.dataset.index);
     const field = input.dataset.field as LineField;
     if (key) typed[key] = input.value;
-    if (line) fields[line]?.setInput(index, field, input.value);
+    const entry = line ? fields[line] : undefined;
+    if (entry && entry.setInput(index, field, input.value)) {
+      // append the next blank line without re-rendering, so focus stays put
+      const row = input.closest("tr")!;
+      const names = row.querySelector("td.names")!;
+      const next = entry.count() - 1;
+      names.insertAdjacentHTML("beforeend", entry.renderNameRow(next));
+      names.nextElementSibling!.insertAdjacentHTML(
+        "beforeend",
+        entry.renderValueRow(next),
+      );
+    }
   });
 
   root.addEventListener("click", function (event) {
     const button = (event.target as HTMLElement).closest("button");
     if (!button) return;
     if (button.dataset.action) apply(button.dataset.action as EntryMode);
-    if (button.dataset.add) addLine(button.dataset.add);
     if (button.dataset.remove)
       removeLine(button.dataset.remove, Number(button.dataset.index));
   });

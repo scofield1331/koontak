@@ -46,9 +46,6 @@
   color: #930;
   width: 100px;
 }
-.mb .names {
-  width: 230px;
-}
 .mb input {
   font: inherit;
   width: 100%;
@@ -90,4 +87,50 @@
 }
 .mb .remove {
   color: #c00;
+}
+.mb .names {
+  width: 640px;
+}
+.mb .line input,
+.mb .line select {
+  min-width: 0;
+  font: inherit;
+}
+.mb .names .line input[type="date"] {
+  width: 110px;
+  flex: none;
+}
+.mb .names .line select {
+  flex: 0 0 65px;
+}
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+input:focus::placeholder {
+  color: transparent;
+}
+.mb thead {
+  position: sticky;
+  top: 40px;
+  z-index: 1;
+  background: #fff; /* stops rows showing through */
+}
+
+/* collapsed borders don't move with a sticky header */
+.mb {
+  border-collapse: separate;
+  border-spacing: 0;
+  border-top: 1px solid #000;
+  border-left: 1px solid #000;
+}
+.mb td {
+  border: 0;
+  border-right: 1px solid #000;
+  border-bottom: 1px solid #000;
 }
