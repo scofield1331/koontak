@@ -37,28 +37,36 @@ const capitalRows: CapitalRow[] = [
 ];
 // [label, key, hasNamedEntries]
 const expenseRows: ExpenseRow[] = [
-  ["Production", "ProductionCost"],
-  ["programer", "ProgrammerCost"],
-  ["Sales", "ShopClerkCost"],
+  ["Refund", "RefundCost"],
   ["Tax Fee", "TaxCost", true],
+  ["Retail", "RetailCost"],
+  ["Promo", "PromoCost"],
+  ["Delivery", "DeliveryCost"],
+  ["Product", "ProductCost"],
+  ["Packaging", "PackagingCost"],
+  ["Service", "ServiceCost"],
   ["Designer", "DesignerCost"],
   ["Job Ads", "JobAdsCost", true],
   ["Rent", "RentCost", true],
   ["Electric", "HydroCost", true],
-  ["Heat", "HeatCost"],
-  ["Water", "WaterCost"],
-  ["Insurance", "InsurLiabilityCost"],
+  ["Heat", "HeatCost", true],
+  ["Water", "WaterCost", true],
+  ["Insurance", "InsurLiabilityCost", true],
   ["Commnication", "CommunicationCost", true],
   ["Marketing", "MarketingCost", true],
+  ["Equipment", "EquipmentCost", true],
   ["Furnitures", "FurnituresCost", true],
   ["Divers", "DiversCost", true],
+  ["Member Benefit", "MemberBenefitCost"],
   ["Investment", "InvestmentCost", true],
-  ["Equipment", "EquipmentCost", true],
-  ["alibaba", "AlibabaCost"],
-  ["trafa", "TrafaCost"],
-  ["ups C391", "UpsC391Cost"],
-  ["ups 286A", "Ups286ACost"],
-  ["dhl", "DhlCost"],
+  ["Investment Ratio", "InvestmentRatioCost"],
+  ["Equipment Ratio", "EquipmentRatioCost"],
+  ["Investment Transfer", "InvestmentTransferCost"],
+  ["Equipment Transfer", "EquipmentTransferCost"],
+  ["Asset Loan", "AssetLoanCost"],
+  ["Asset Fund", "AssetFundCost"],
+  ["Internet", "InternetCost", true],
+  ["Software", "SoftwareCost", true],
 ];
 
 function getCapitalFields() {
@@ -74,7 +82,11 @@ export function EntryPanel(
 ): void {
   const capital: CapitalData = structuredClone(options.capital);
   const expense: ExpenseData = structuredClone(options.expense);
-
+  const payFields:ExpenseRow[] = Object.keys(expense).filter((key: string) => key.includes('Pay')).map(key => {
+    return [key.replaceAll('Pay', ''), key];
+  });
+  expenseRows.unshift(...payFields);
+  console.log('pay', expenseRows);
   function round(value: number): number {
     return Math.round(value * 100) / 100;
   }

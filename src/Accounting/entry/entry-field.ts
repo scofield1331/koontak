@@ -52,7 +52,9 @@ function toList(value: EntryRecord | EntryRecord[] | undefined): EntryRecord[] {
 export function sumEntries(entries: NamedEntries): number {
   let sum = 0;
   for (const value of Object.values(entries)) {
-    for (const record of toList(value)) sum += Number(record.Fee);
+    for (const record of toList(value)) {
+      if (!record.Paid) sum += Number(record.Fee);
+    }
   }
   return Math.round(sum * 100) / 100;
 }
@@ -83,7 +85,9 @@ export function EntryField(key: string, getEntries: () => NamedEntries) {
   function reset(): void {
     lines = [];
     for (const [name, value] of Object.entries(getEntries())) {
-      for (const record of toList(value)) lines.push(toLine(name, record));
+      for (const record of toList(value)) {
+        if (!record.Paid) lines.push(toLine(name, record));
+      }
     }
     ensureBlank();
   }
@@ -241,6 +245,13 @@ export function EntryField(key: string, getEntries: () => NamedEntries) {
   // the entries as they should be saved; call validate() first
   function build(mode: EntryMode): NamedEntries {
     const groups = new Map<string, EntryRecord[]>();
+    // carry over the hidden paid records
+    for (const [name, value] of Object.entries(getEntries())) {
+      const paid = toList(value).filter(function (record) {
+        return Boolean(record.Paid);
+      });
+      if (paid.length > 0) groups.set(name, paid);
+    }
     for (const line of lines) {
       if (isBlank(line)) continue;
       let fee = Number(line.original?.Fee ?? 0);
