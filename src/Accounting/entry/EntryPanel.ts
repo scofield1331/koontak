@@ -95,16 +95,12 @@ export function EntryPanel(
   }
 
   function grandTotal(data: CapitalData | ExpenseData): number {
-    console.log(Object.entries(data));
     const fields =
       data.type == "capital" ? getCapitalFields() : getExpenseFields();
     return round(
       Object.entries(data)
-        .filter((entry: [string, number | NamedEntries]) => {
-          fields.includes(entry[0]);
-        })
+        .filter((entry: [string, number | NamedEntries]) => fields.includes(entry[0]))
         .reduce(function (sum: number, value: [string, number | NamedEntries]) {
-          console.log("test", fields, value[0], fieldTotal(value[1]));
           return sum + fieldTotal(value[1]);
         }, 0),
     );
