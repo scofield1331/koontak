@@ -12,19 +12,14 @@ export interface MoneyBoardOptions {
   onSave?: (capital: CapitalData, expense: ExpenseData) => void;
 }
 
+import { EntryField, escapeHtml } from "./entry-field";
+import type { EntryMode, LineField } from "./entry-field";
+
 type Side = "capital" | "expense";
-type Mode = "update" | "transfer";
-type LineField = "name" | "amount";
 type CapitalRow = [label: string, key: string] | null;
 type ExpenseRow =
   | [label: string, key: string, hasNamedEntries?: boolean]
   | null;
-
-interface Line {
-  original: string | null; // saved name, null for a new line
-  name: string;
-  amount: string;
-}
 
 // [label, key]; null = empty row
 const capitalRows: CapitalRow[] = [
@@ -72,6 +67,7 @@ function getCapitalFields() {
 function getExpenseFields() {
   return expenseRows.map((row) => row && row[1]);
 }
+
 export function EntryPanel(
   root: HTMLElement,
   options: MoneyBoardOptions,
@@ -95,13 +91,15 @@ export function EntryPanel(
   }
 
   function grandTotal(data: CapitalData | ExpenseData): number {
-    const fields =
-      data.type == "capital" ? getCapitalFields() : getExpenseFields();
+    const fields: (string | null)[] =
+      data.type === "capital" ? getCapitalFields() : getExpenseFields();
     return round(
       Object.entries(data)
-        .filter((entry: [string, number | NamedEntries]) => fields.includes(entry[0]))
-        .reduce(function (sum: number, value: [string, number | NamedEntries]) {
-          return sum + fieldTotal(value[1]);
+        .filter(function (entry) {
+          return fields.includes(entry[0]);
+        })
+        .reduce(function (sum: number, entry) {
+          return sum + fieldTotal(entry[1] as number | NamedEntries);
         }, 0),
     );
   }
@@ -115,149 +113,56 @@ export function EntryPanel(
     return root.querySelector<HTMLInputElement>(selector)!;
   }
 
-  function escapeHtml(text: string | number): string {
-    return String(text)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/"/g, "&quot;");
-  }
+  // unsaved input of single fields: typed[key] = text
+  let typed: Record<string, string> = {};
 
-  // what is in the inputs but not saved yet
-  let typed: Record<string, string> = {}; // single fields: typed[key] = text
-  const lines: Record<string, Line[]> = {}; // multiple fields: lines[key] = [{ original, name, amount }]
-
-  function loadLines(key: string): void {
-    lines[key] = Object.keys(getEntries(key)).map(function (name): Line {
-      return { original: name, name: name, amount: "" };
-    });
-  }
-
+  const fields: Record<string, ReturnType<typeof EntryField>> = {};
   expenseRows.forEach(function (row) {
-    if (row && row[2]) loadLines(row[1]);
+    if (row && row[2]) {
+      const key = row[1];
+      fields[key] = EntryField(key, function () {
+        return getEntries(key);
+      });
+    }
   });
+
   function amountInput(
     side: Side,
     key: string,
     value: number | NamedEntries | undefined,
   ): string {
-    return (
-      '<input type="number" step="0.01" data-side="' +
-      side +
-      '" data-key="' +
-      key +
-      '" value="' +
-      escapeHtml(typed[key] || "") +
-      '" placeholder="' +
-      (value === undefined ? "" : fieldTotal(value)) +
-      '" aria-label="' +
-      key +
-      '">'
-    );
+    return /* HTML */ `<input
+      type="number"
+      step="0.01"
+      data-side="${side}"
+      data-key="${key}"
+      value="${escapeHtml(typed[key] || "")}"
+      placeholder="${value === undefined ? "" : fieldTotal(value)}"
+      aria-label="${key}"
+    />`;
   }
 
-  function nameCells(key: string): string {
-    const inputs = lines[key]
-      .map(function (line, index) {
-        return /* HTML */ `
-          <div class="line">
-            <input
-              data-line="${key}"
-              data-index="${index}"
-              data-field="name"
-              value="${escapeHtml(line.name)}"
-              placeholder="name"
-              aria-label="${key} name"
-            />
-            <button
-              type="button"
-              class="remove"
-              data-remove="${key}"
-              data-index="${index}"
-              aria-label="Remove entry"
-            >
-              ×
-            </button>
-          </div>
-        `;
-      })
-      .join("");
-
-    return /* HTML */ `
-      <div class="line">
-        <button type="button" class="add" data-add="${key}">+ add</button>
-      </div>
-      ${inputs}
-    `;
-  }
-
-  function valueCells(key: string): string {
-    const entries = getEntries(key);
-    const inputs = lines[key]
-      .map(function (line, index) {
-        const saved = line.original === null ? "" : entries[line.original];
-        return /* HTML */ `
-          <div class="line">
-            <input
-              type="number"
-              step="0.01"
-              data-line="${key}"
-              data-index="${index}"
-              data-field="amount"
-              value="${escapeHtml(line.amount)}"
-              placeholder="${escapeHtml(saved ?? "")}"
-              aria-label="${key} amount"
-            />
-          </div>
-        `;
-      })
-      .join("");
-
-    return /* HTML */ `
-      <div class="line total">${fieldTotal(entries)}</div>
-      ${inputs}
-    `;
-  }
   function render(): void {
     const capitalTotal = grandTotal(capital);
     const expenseTotal = grandTotal(expense);
 
-    let html = /* HTML */ `
-    <table class="mb">
-      <tr>
-        <td class="left">THIS WEEK</td>
-        <td class="week" colspan="4">${round(capitalTotal - expenseTotal)}</td>
-      </tr>
-      <tr>
-        <td class="btn-cell"><button type="button" data-action="update">UPDATE</button></td>
-        <td class="num"><b>${capitalTotal}</b></td>
-        <td></td>
-        <td></td>
-        <td class="num">${-expenseTotal}</td>
-      </tr>
-      <tr>
-        <td class="btn-cell"><button type="button" data-action="transfer">TRANSFER</button></td>
-        <td class="num"></td>
-        <td></td>
-        <td></td>
-        <td class="num"></td>
-      </tr>
-  `;
-
+    let dataContent = '';
     for (let i = 0; i < expenseRows.length; i++) {
       const left = capitalRows[i];
       const right = expenseRows[i];
-      const multiple = right && right[2];
       let names = "";
       let values = "";
 
-      if (multiple) {
-        names = nameCells(right[1]);
-        values = valueCells(right[1]);
+      const field = right ? fields[right[1]] : undefined;
+
+      if (field) {
+        names = field.renderNames();
+        values = field.renderValues();
       } else if (right) {
         values = amountInput("expense", right[1], expense[right[1]]);
       }
 
-      html += /* HTML */ `
+      dataContent += /* HTML */ `
         <tr>
           <td class="left">${left ? left[0] : ""}</td>
           <td class="num">
@@ -270,7 +175,36 @@ export function EntryPanel(
       `;
     }
 
-    root.innerHTML = `${html}</table>`;
+    let html = /* HTML */ `
+      <table class="mb">
+        <tr>
+          <td class="left">THIS WEEK</td>
+          <td class="week" colspan="4">
+            ${round(capitalTotal - expenseTotal)}
+          </td>
+        </tr>
+        <tr>
+          <td class="btn-cell">
+            <button type="button" data-action="update">UPDATE</button>
+          </td>
+          <td class="num"><b>${capitalTotal}</b></td>
+          <td></td>
+          <td></td>
+          <td class="num">${-expenseTotal}</td>
+        </tr>
+        <tr>
+          <td class="btn-cell">
+            <button type="button" data-action="transfer">TRANSFER</button>
+          </td>
+          <td class="num"></td>
+          <td></td>
+          <td></td>
+          <td class="num"></td>
+        </tr>
+        ${dataContent}
+      </table>
+    `;
+    root.innerHTML = `${html}`;
   }
 
   function save(): void {
@@ -278,67 +212,37 @@ export function EntryPanel(
       options.onSave(structuredClone(capital), structuredClone(expense));
   }
 
-  function showError(
+  function findLine(
     key: string,
     index: number,
     field: LineField,
-    message: string,
-  ): void {
-    const input = find(
-      '[data-line="' +
-        key +
-        '"][data-index="' +
-        index +
-        '"][data-field="' +
-        field +
-        '"]',
+  ): HTMLInputElement {
+    return find(
+      `[data-line="${key}"][data-index="${index}"][data-field="${field}"]`,
     );
-    input.value = "";
-    lines[key][index][field] = "";
-    input.placeholder = message;
-    input.focus();
   }
 
   // mode "update" replaces the value, "transfer" adds to it
-  function apply(mode: Mode): void {
-    const nextEntries: Record<string, NamedEntries> = {};
-
-    // check every line before changing anything
-    for (const key in lines) {
-      const used = new Set<string>();
-      const result: [name: string, value: string][] = [];
-      for (let i = 0; i < lines[key].length; i++) {
-        const line = lines[key][i];
-        const name = line.name.trim();
-        if (line.original === null && !name && line.amount === "") continue;
-        if (!name) return showError(key, i, "name", "enter a name");
-        if (used.has(name))
-          return showError(key, i, "name", "name already used");
-        if (line.original === null && line.amount === "")
-          return showError(key, i, "amount", "amount?");
-        used.add(name);
-
-        let value =
-          line.original === null ? 0 : Number(getEntries(key)[line.original]);
-        if (line.amount !== "") {
-          value =
-            mode === "transfer"
-              ? value + Number(line.amount)
-              : Number(line.amount);
-        }
-        result.push([name, value.toFixed(2)]);
+  function apply(mode: EntryMode): void {
+    // check every field before changing anything
+    for (const [key, field] of Object.entries(fields)) {
+      const error = field.validate();
+      if (error) {
+        field.setInput(error.index, error.field, "");
+        const input = findLine(key, error.index, error.field);
+        input.value = "";
+        input.placeholder = error.message;
+        input.focus();
+        return;
       }
-      nextEntries[key] = Object.fromEntries(result);
     }
 
-    for (const key in lines) {
-      if (
-        expense[key] !== undefined ||
-        Object.keys(nextEntries[key]).length > 0
-      ) {
-        expense[key] = nextEntries[key];
+    for (const [key, field] of Object.entries(fields)) {
+      const entries = field.build(mode);
+      if (expense[key] !== undefined || Object.keys(entries).length > 0) {
+        expense[key] = entries;
       }
-      loadLines(key);
+      field.reset();
     }
 
     root
@@ -359,25 +263,17 @@ export function EntryPanel(
   }
 
   function addLine(key: string): void {
-    lines[key].push({ original: null, name: "", amount: "" });
+    const field = fields[key];
+    if (!field) return;
+    const index = field.addLine();
     render();
-    find(
-      '[data-line="' +
-        key +
-        '"][data-index="' +
-        (lines[key].length - 1) +
-        '"][data-field="name"]',
-    ).focus();
+    findLine(key, index, "name").focus();
   }
 
   function removeLine(key: string, index: number): void {
-    const line = lines[key][index];
-    const saved = line.original !== null;
-    if (saved && !confirm('Remove "' + line.original + '"?')) return;
-    if (saved) delete getEntries(key)[line.original!];
-    lines[key].splice(index, 1);
+    const changed = fields[key]?.removeLine(index);
     render();
-    if (saved) save();
+    if (changed) save();
   }
 
   root.addEventListener("input", function (event) {
@@ -387,13 +283,13 @@ export function EntryPanel(
     const index = Number(input.dataset.index);
     const field = input.dataset.field as LineField;
     if (key) typed[key] = input.value;
-    if (line) lines[line][index][field] = input.value;
+    if (line) fields[line]?.setInput(index, field, input.value);
   });
 
   root.addEventListener("click", function (event) {
     const button = (event.target as HTMLElement).closest("button");
     if (!button) return;
-    if (button.dataset.action) apply(button.dataset.action as Mode);
+    if (button.dataset.action) apply(button.dataset.action as EntryMode);
     if (button.dataset.add) addLine(button.dataset.add);
     if (button.dataset.remove)
       removeLine(button.dataset.remove, Number(button.dataset.index));
